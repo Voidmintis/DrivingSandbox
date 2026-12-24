@@ -1,0 +1,1 @@
+g.paused=true; await sleep(300); const log=(...a)=>console.log('RESULT',...a), S=(n)=>{for(let i=0;i<n*60;i++) { g.step(); g.W.U.time.value+=1/60; }}, W3=()=>({x:+(g.player.sim.pos.x+g.ORIGIN.x).toFixed(1),y:+g.player.sim.pos.y.toFixed(1),z:+(g.player.sim.pos.z+g.ORIGIN.z).toFixed(1)});

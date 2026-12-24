@@ -1,0 +1,139 @@
+from kit import *
+# Inside the CL-1201. The outside follows the 1969 drawings; the rooms are our own believable layout, since no detailed interior plan was published.
+# Every wall, floor and big piece of furniture is also written out as a solid box (SOL), so you can really walk here.
+reset(wallp=(0xdfe3e6, 0, .7, {}), wallb=(0x8fa3b5, 0, .7, {}), floorc=(0x59626e, 0, .95, {}), floorg=(0x7b828b, .3, .7, {}), lampw=(0xfff6e2, 0, .4, {'e': 1.0}), core=(0x47d7ff, 0, .3, {'e': 1.4}), scrg=(0x2fe08a, 0, .3, {'e': .7}), scrb=(0x3a9cff, 0, .3, {'e': .7}), scra=(0xffb02e, 0, .3, {'e': .7}), door=(0xb9562f, .1, .5, {}), sheet=(0xeef0f3, 0, .9, {}), blanketb=(0x2f4a78, 0, .95, {}), pipe=(0xb9bec6, .8, .3, {}), tablew=(0xa9805a, 0, .6, {}), greenp=(0x3f7f3d, 0, .9, {}))
+SOL = []; HULL = []; DOORS = []; LABEL = []
+F, C, L, HC, W = 15.6, 18.7, 6.4, 15.3, 7.6                 # crew floor, crew ceiling, lower floor, hold ceiling, half width
+r3 = lambda *v: [round(float(x), 3) for x in v]
+def bx(x0, x1, y0, y1, z0, z1, mat, nd='root', r=0, solid=False, seg=1):
+    if solid: SOL.append(r3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, abs(x1 - x0) / 2, abs(y1 - y0) / 2, abs(z1 - z0) / 2))
+    return box(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)), mat, nd, r, seg=seg)
+DW, DH = 1.3, 2.25
+def wall(ax, at, a, b, y0=F, y1=C, gaps=(), mat='wallp', t=.12, dado=True, door=True, win=()):
+    """a wall across x or z (ax is the way it faces), with doorways. gaps: middle of each door"""
+    def seg(p, q, lo, hi, m=mat, tt=t, solid=True):
+        if q - p < .01 or hi - lo < .01: return
+        (bx(at - tt / 2, at + tt / 2, lo, hi, p, q, m, solid=solid) if ax == 'x' else bx(p, q, lo, hi, at - tt / 2, at + tt / 2, m, solid=solid))
+    ed = [a]; [ed.extend((g - DW / 2, g + DW / 2)) for g in sorted(gaps)]; ed.append(b)
+    for p, q in zip(ed[::2], ed[1::2]):
+        w = [v for v in win if p < v[0] and v[1] < q]
+        if not w: seg(p, q, y0, y1)
+        else: v = w[0]; seg(p, v[0], y0, y1); seg(v[1], q, y0, y1); seg(v[0], v[1], y0, v[2]); seg(v[0], v[1], v[3], y1); seg(v[0], v[1], v[2], v[3], 'glass', .03); [seg(v[0] - .05, v[1] + .05, y - .04, y + .04, 'dgrey', t + .05, False) for y in (v[2], v[3])]
+        if dado: seg(p, q, y0, y0 + .12, 'dgrey', t + .04, False)
+    for g in gaps:
+        seg(g - DW / 2, g + DW / 2, y0 + DH, y1)
+        for s in (-1, 1): seg(g + s * DW / 2 - .05, g + s * DW / 2 + .05, y0, y0 + DH, 'dgrey', t + .08, False)
+        seg(g - DW / 2 - .05, g + DW / 2 + .05, y0 + DH - .02, y0 + DH + .08, 'dgrey', t + .08, False)
+        if door:
+            n = node(f'dr_{len(DOORS)}', (at, y0, g) if ax == 'x' else (g, y0, at)); DOORS.append(dict(n=n, p=r3(*NODES[n][0]), ax=ax)); d = DW / 2 - .02
+            P = (at - .03, at + .03, y0 + .02, y0 + DH - .04, g - d, g + d) if ax == 'x' else (g - d, g + d, y0 + .02, y0 + DH - .04, at - .03, at + .03); bx(*P, 'greyplastic', n); q = list(P); i = 0 if ax == 'x' else 4; q[i] -= .008; q[i + 1] += .008; k = 4 if ax == 'x' else 0
+            u = list(q); u[2], u[3] = y0 + 1.0, y0 + 1.16; bx(*u, 'pink', n); u = list(q); u[2], u[3], u[k], u[k + 1] = y0 + 1.35, y0 + 1.95, g - .22, g + .22; bx(*u, 'black', n)
+def lights(x0, x1, z0, z1, y=C, step=3.0, w=.5):
+    for z in np.arange(z0 + step / 2, z1, step): bx((x0 + x1) / 2 - w, (x0 + x1) / 2 + w, y - .05, y - .01, z - .9, z + .9, 'lampw')
+def slab(x0, x1, y, z0, z1, mat, th=.2): bx(x0, x1, y - th, y, z0, z1, mat, solid=True)
+def ceil(x0, x1, y, z0, z1, mat='wallp'): bx(x0, x1, y, y + .1, z0, z1, mat, solid=True)
+def window(s, z, y=F + 1.1): bx(s * (W - .1), s * (W - .06), y, y + .95, z - .4, z + .4, 'glass'); [bx(s * (W - .14), s * (W - .06), y + a, y + b, z + c, z + d, 'dgrey') for a, b, c, d in ((-.06, 0, -.46, .46), (.95, 1.01, -.46, .46), (0, .95, -.46, -.4), (0, .95, .4, .46))]
+def outer(s, z0, z1, wins=(), mat='wallp'):                  # the wall against the skin, with portholes
+    ed = [z0] + [v for z in sorted(wins) for v in (z - .4, z + .4)] + [z1]
+    for a, b in zip(ed[::2], ed[1::2]): bx(s * (W - .12), s * W, F, C, a, b, mat, solid=True)
+    for z in wins: bx(s * (W - .12), s * W, F, F + 1.1, z - .4, z + .4, mat, solid=True); bx(s * (W - .12), s * W, F + 2.05, C, z - .4, z + .4, mat); SOL.append(r3(s * (W + .05), F + 1.5, z, .05, 1.5, .5)); window(s, z)
+def chair(x, z, yaw=0, y=F, mat='blue'):
+    n0 = len(OBJ); bx(-.24, .24, .42, .52, -.24, .24, mat, r=.03); bx(-.23, .23, .55, 1.0, -.27, -.2, mat, r=.03); cyl((0, .21, 0), .035, .42, 'steel', seg=8); cyl((0, .02, 0), .24, .04, 'dgrey', seg=14)
+    for p in OBJ[n0:]: p.rot('y', yaw).move((x, y, z))
+def table(x0, x1, z0, z1, y=F, h=.76, mat='tablew'): bx(x0, x1, y + h - .06, y + h, z0, z1, mat, r=.02); SOL.append(r3((x0 + x1) / 2, y + h / 2, (z0 + z1) / 2, (x1 - x0) / 2, h / 2, (z1 - z0) / 2)); [bx(x - .04, x + .04, y, y + h - .06, z - .04, z + .04, 'steel') for x in (x0 + .12, x1 - .12) for z in (z0 + .12, z1 - .12)]
+def desk(ax, at, a, b, side, y=F, scr=('scrg', 'scrb', 'scra'), seed=0):      # a console along a wall. side: which way the operator sits
+    d = .75 * side; n = max(1, round((b - a) / .72)); P = lambda u0, u1, y0, y1, v0, v1, m, **k: bx(at + u0, at + u1, y + y0, y + y1, v0, v1, m, **k) if ax == 'x' else bx(v0, v1, y + y0, y + y1, at + u0, at + u1, m, **k)
+    P(0, d, 0, .78, a, b, 'plastic', solid=True); P(0, d * 1.06, .76, .82, a, b, 'greyplastic'); P(0, d * .34, .82, 1.75, a, b, 'plastic', solid=True)
+    for i in range(n):
+        u, v = a + (b - a) * (i + .08) / n, a + (b - a) * (i + .92) / n; P(d * .34, d * .36, .95, 1.42, u, v, 'black'); P(d * .36, d * .37, 1.0, 1.37, u + .04, v - .04, 'screen'); m = scr[(i + seed) % 3]
+        for j in range(5): k = (math.sin(i * 7.3 + j * 3.1 + seed) * .5 + .5) * .75 + .15; P(d * .37, d * .375, 1.05 + j * .06, 1.075 + j * .06, u + .07, u + .07 + (v - u - .14) * k, m)
+        [P(d * (.5 + .12 * (j // 4)), d * (.56 + .12 * (j // 4)), .82, .845, u + .06 + (j % 4) * .13, u + .13 + (j % 4) * .13, ('greyplastic', 'red', 'amber', 'white', 'green')[(i * 3 + j) % 5]) for j in range(12)]; P(d * .34, d * .37, 1.48, 1.7, u, v, 'dgrey'); [P(d * .37, d * .385, 1.55, 1.62, u + .06 + j * .12, u + .12 + j * .12, ('amber', 'scrg', 'red')[(i + j) % 3]) for j in range(4)]
+def bunk(s, z0, z1):                                          # two beds, one above the other, against the outer wall
+    x0, x1 = s * (W - 1.15), s * (W - .14); SOL.append(r3((x0 + x1) / 2, F + .9, (z0 + z1) / 2, .5, .9, (z1 - z0) / 2))
+    for y in (.38, 1.42): bx(x0, x1, F + y, F + y + .1, z0, z1, 'dgrey', r=.02); bx(x0 + s * .05, x1 - s * .02, F + y + .1, F + y + .26, z0 + .05, z1 - .05, 'sheet', r=.05); bx(x0 + s * .02, x1, F + y + .23, F + y + .31, z0 + .75, z1 - .03, 'blanketb', r=.03); bx(x0 + s * .15, x1 - s * .15, F + y + .24, F + y + .36, z0 + .1, z0 + .55, 'white', r=.05)
+    [cyl((x0 + s * .04, F + 1.0, z), .028, 2.0, 'steel', seg=8) for z in (z0 + .04, z1 - .04)]; [tube([(x0 + s * .02, F + .3 + i * .3, z1 - .04), (x0 + s * .02, F + .3 + i * .3, z1 - .42)], .016, 'steel', seg=6) for i in range(5)]; bx(x1 - s * .05, x1 - s * .02, F + 1.12, F + 1.18, z0 + .1, z0 + .5, 'lampw')
+def locker(x0, x1, z0, z1, n, face, y=F, h=2.0, ax='x', mat='wallb'):
+    bx(x0, x1, y, y + h, z0, z1, mat, solid=True)
+    for i in range(n):
+        if ax == 'x': a, b = z0 + (z1 - z0) * (i + .06) / n, z0 + (z1 - z0) * (i + .94) / n; X = x1 if face > 0 else x0; bx(X, X + face * .02, y + .08, y + h - .06, a, b, 'greyplastic'); bx(X + face * .02, X + face * .04, y + h * .5, y + h * .58, b - .1, b - .06, 'chrome')
+        else: a, b = x0 + (x1 - x0) * (i + .06) / n, x0 + (x1 - x0) * (i + .94) / n; Z = z1 if face > 0 else z0; bx(a, b, y + .08, y + h - .06, Z, Z + face * .02, 'greyplastic'); bx(b - .1, b - .06, y + h * .5, y + h * .58, Z + face * .02, Z + face * .04, 'chrome')
+def rails(P, y0, h=1.05, solid=True, mat='yellow'):
+    for (x0, z0), (x1, z1) in zip(P[:-1], P[1:]):
+        [tube([(x0, y0 + q, z0), (x1, y0 + q, z1)], r, mat, seg=6) for q, r in ((h, .03), (h * .52, .022))]; n = max(1, round(math.hypot(x1 - x0, z1 - z0) / 1.6)); [tube([(x0 + (x1 - x0) * i / n, y0, z0 + (z1 - z0) * i / n), (x0 + (x1 - x0) * i / n, y0 + h, z0 + (z1 - z0) * i / n)], .024, mat, seg=6) for i in range(n + 1)]
+        if solid: SOL.append(r3((x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2, abs(x1 - x0) / 2 + .03, h / 2, abs(z1 - z0) / 2 + .03))
+def flight(x0, x1, z0, y0, z1, y1):                          # stairs, with a smooth ramp underfoot so walking is easy
+    n = max(3, round(abs(y1 - y0) / .19))
+    for i in range(n): a = z0 + (z1 - z0) * i / n; b = z0 + (z1 - z0) * (i + 1) / n; y = y0 + (y1 - y0) * (i + 1) / n; bx(x0, x1, y - .05, y, a, b, 'deck'); bx(x0, x1, y - .05, y + .004, a, a + .04 * np.sign(z1 - z0), 'yellow')
+    HULL.append([r3(x, y + e, z) for x in (x0, x1) for z, y in ((z0, y0), (z1, y1)) for e in (0, -.25)])
+    for x in (x0, x1): tube([(x, y0 - .02, z0), (x, y1 - .02, z1)], .06, 'dgrey', seg=6); tube([(x, y0 + 1.0, z0), (x, y1 + 1.0, z1)], .03, 'yellow', seg=6); [tube([(x, y0 + (y1 - y0) * q, z0 + (z1 - z0) * q), (x, y0 + (y1 - y0) * q + 1.0, z0 + (z1 - z0) * q)], .02, 'yellow', seg=6) for q in (0, .25, .5, .75, 1)]; HULL.append([r3(x + d, y + e, z) for d in (-.03, .03) for z, y in ((z0, y0), (z1, y1)) for e in (0, 1.0)])
+# ---------- crew deck: floors and ceilings (openings for the two stairwells and the reactor hall) ----------
+SA, SB = (28.2, 37.4), (-10.6, -1.2)                          # stairwells: along z
+def deckpart(z0, z1, fl='floorc'): slab(-W, W, F, z0, z1, fl); ceil(-W, W, C, z0, z1)
+deckpart(37.4, 66); slab(-W, 1.2, F, 26.2, 37.4, 'floorc'); slab(5.1, W, F, 26.2, 37.4, 'floorc'); slab(1.2, 5.1, F, 26.2, 28.2, 'floorc'); ceil(-W, W, C, 26.2, 37.4)
+slab(-W, 1.2, F, -11.4, 0, 'floorc'); slab(5.1, W, F, -11.4, 0, 'floorc'); slab(1.2, 5.1, F, -1.2, 0, 'floorc'); slab(1.2, 5.1, F, -11.4, -10.6, 'floorc'); ceil(-W, W, C, -11.4, 0); deckpart(-52, -11.4)
+# corridors: walls each side, doors to every room
+FD_ = dict(L=[61, 50, 41], R=[61, 50, 41]); AD = dict(L=[-17.2, -29.2, -41.2, -49.6], R=[-5.5, -17.2, -29.2, -41.2, -49.6])
+wall('x', 1.15, 37.4, 66, gaps=FD_['L']); wall('x', -1.15, 26.2, 66, gaps=FD_['R'] + [31.5]); wall('x', 1.15, -52, -11.4, gaps=AD['L']); wall('x', -1.15, -52, 0, gaps=AD['R'])
+lights(-.6, .6, 26.2, 66, step=4, w=.35); lights(-.6, .6, -52, 0, step=4, w=.35); [bx(s * 1.06, s * 1.09, F + 1.0, F + 1.1, a, b, 'stripe' if 'stripe' in PAL else 'blue') for s in (1, -1) for a, b in ()]
+for s in (1, -1): outer(s, 26.2, 66, [27.6 + i * 4 for i in range(10)] if s < 0 else [39.6 + i * 4 for i in range(7)]); outer(s, -52, 0, [-50 + i * 4 for i in range(12)] if s < 0 else [-50 + i * 4 for i in range(10)])
+for z in (56, 44, 37.4): wall('z', z, 1.15, W); wall('z', z, -W, -1.15)
+for z in (-11.4, -23, -35, -47): wall('z', z, 1.15, W); wall('z', z, -W, -1.15)
+wall('z', -52, -W, W); wall('z', 26.2, -W, W, gaps=[0, -6.4], win=[(1.6, 6.8, F + .9, F + 2.3)]); wall('z', 0, -W, W, gaps=[0], win=[(1.6, 6.8, F + .9, F + 2.3), (-6.8, -1.6, F + .9, F + 2.3)])
+# ---------- cockpit ----------
+CZ = 78.3; slab(-6.4, 6.4, F, 66, 74, 'floorg'); slab(-4.9, 4.9, F, 74, CZ, 'floorg'); ceil(-6.4, 6.4, 19.4, 66, 74.4); prism([(74.3, 19.4), (CZ, 19.0), (CZ, 19.1), (74.3, 19.5)], 'x', -5, 5, 'wallp')
+wall('z', 66, -W, W, F, 19.4, gaps=[0]); wall('x', 6.4, 66, 74, F, 19.4); wall('x', -6.4, 66, 74, F, 19.4)
+for s in (1, -1): bx(s * 4.9, s * 6.46, F, 19.4, 73.94, 74.06, 'wallp', solid=True); bx(s * 4.84, s * 4.96, F, F + 1.75, 74, CZ, 'wallp', solid=True); bx(s * 4.84, s * 4.96, F + 2.95, 19.4, 74, CZ, 'wallp'); [bx(s * 4.84, s * 4.96, F + 1.75, F + 2.95, z - .08, z + .08, 'dgrey') for z in (74.08, 76.1, 78.2)]; bx(s * 4.885, s * 4.915, F + 1.75, F + 2.95, 74.1, 78.2, 'glass')
+bx(-4.9, 4.9, F, F + 1.45, CZ - .1, CZ, 'wallp', solid=True); SOL.append(r3(0, F + 2.4, CZ, 4.9, 1.2, .08)); [box((x, F + 2.4, CZ - .1), (.12, 1.9, .12), 'dgrey') for x in (-4.85, -2.45, 0, 2.45, 4.85)]; bx(-4.9, 4.9, F + 3.2, F + 3.7, CZ - .16, CZ, 'wallp'); bx(-4.85, 4.85, F + 1.45, F + 3.25, CZ - .07, CZ - .05, 'glass')
+# main panel, centre stand, overhead
+P = prism([(CZ - .1, F), (CZ - .1, F + 1.42), (CZ - .95, F + 1.36), (CZ - 1.05, F + 1.26), (CZ - .86, F + .78), (CZ - .7, F + .7), (CZ - .6, F)], 'x', -4.2, 4.2, 'plastic'); P.bevel(.02, 1); SOL.append(r3(0, F + .7, CZ - .55, 4.2, .7, .5))
+for x in np.linspace(-3.6, 3.6, 11): box((x, F + 1.03, CZ - .985), (.56, .36, .02), 'black', rot=(21, 0, 0)); box((x, F + 1.03, CZ - .998), (.5, .3, .01), 'screen', rot=(21, 0, 0)); [box((x - .16 + (.32 * k) / 2, F + 1.03 - .1 + j * .065, CZ - 1.005 + (j - 1.5) * .022), (.32 * k, .02, .006), ('scrg', 'scrb', 'scra')[int(abs(x * 3) + j) % 3], rot=(21, 0, 0)) for j in range(4) for k in [.35 + .6 * abs(math.sin(x * 5 + j * 2))]]
+bx(-.42, .42, F, F + .8, CZ - 3.1, CZ - .9, 'plastic', r=.03, solid=True); [box((x, F + .92, CZ - 1.75), (.05, .28, .05), 'greyplastic', r=.01, rot=(16, 0, 0)) for x in (-.24, -.08, .08, .24)]; [box((x, F + 1.06, CZ - 1.7), (.12, .07, .07), 'white', r=.02) for x in (-.24, -.08, .08, .24)]; bx(-.3, .3, F + .8, F + .82, CZ - 2.3, CZ - 1.95, 'screen'); [bx(-.26, .1 * i, F + .82, F + .826, CZ - 2.27 + i * .07, CZ - 2.24 + i * .07, 'scrg') for i in range(1, 4)]; [cyl((x, F + .82, CZ - 2.6 - z), .025, .04, ('red', 'amber', 'white')[int(z * 10) % 3], seg=8) for x in (-.3, -.15, 0, .15, .3) for z in (0, .12, .24, .36)]
+box((0, 19.1, 76.0), (2.6, .12, 2.2), 'dgrey', r=.02); [cyl((x, 19.02, z), .022, .05, ('greyplastic', 'amber', 'white', 'red')[(i + j) % 4], seg=8) for i, x in enumerate(np.linspace(-1.1, 1.1, 14)) for j, z in enumerate(np.linspace(75.1, 76.9, 8))]
+for s, nn in ((1.25, 'yoke_L'), (-1.25, 'yoke_R')):
+    seat((s, F + .42, CZ - 2.35), .6, mat='leather', mat2='blue', back=.82, tilt=9); bx(s - .22, s + .22, F, F + .42, CZ - 2.55, CZ - 2.1, 'dgrey', r=.03); SOL.append(r3(s, F + .55, CZ - 2.45, .32, .55, .35)); node(nn, (s, F + .98, CZ - 1.3)); n0 = len(OBJ); tube([(-.12, .14, 0), (-.2, .12, 0), (-.21, -.06, 0), (-.09, -.1, 0), (.09, -.1, 0), (.21, -.06, 0), (.2, .12, 0), (.12, .14, 0)], .02, 'black', nn, 8); box((0, -.05, 0), (.18, .12, .05), 'dgrey', nn, .015); box((0, -.05, -.03), (.06, .04, .006), 'pink', nn); [p.move((s, F + .98, CZ - 1.3)) for p in OBJ[n0:]]; tube([(s, F + .92, CZ - 1.27), (s, F, CZ - 1.05)], .04, 'dgrey')
+for s in (1, -1): desk('x', s * 6.34, 67.2, 73.2, -s, seed=3 * s); [(seat((s * 4.9, F + .42, z), .54, mat='leather', mat2='fabric', back=.72, tilt=6), [p.move((-s * 4.9, 0, -z)).rot('y', s * 90).move((s * 4.9, 0, z)) for p in OBJ[-14:]] if 0 else None, bx(s * 4.9 - .2, s * 4.9 + .2, F, F + .42, z - .2, z + .2, 'dgrey', r=.03)) for z in (68.7, 71.6)]
+lights(-2.4, 2.4, 66.5, 74, y=19.4, step=3.6, w=.9)
+# ---------- front rooms ----------
+desk('x', W - .14, 57, 65, -1, seed=1); table(3.0, 5.0, 59.2, 62.8, mat='black'); bx(3.15, 4.85, F + .76, F + .775, 59.35, 62.65, 'scrb'); [bx(3.3 + i * .3, 3.34 + i * .3, F + .775, F + .78, 59.5, 62.5, 'screen') for i in range(5)]; [chair(5.9, z, 90) for z in (58.2, 60, 62, 64)]; lights(2, 6, 56, 66)      # map and planning room
+[locker(-W + .15, -W + .95, 56.4 + i * 3.1, 59.2 + i * 3.1, 4, 1, h=2.3, mat='trim') for i in range(3)]; [bx(-W + .98, -W + 1.0, F + .3 + j * .22, F + .36 + j * .22, 56.6 + i * 3.1 + k * .7, 56.95 + i * 3.1 + k * .7, ('scrg', 'scra', 'red', 'scrb')[(i + j * k) % 4]) for i in range(3) for j in range(8) for k in range(4)]; desk('x', -1.25, 57, 60, -1, seed=5); desk('x', -1.25, 62.2, 65.4, -1, seed=2); [chair(-2.6, z, -90) for z in (58, 59.4, 63, 64.4)]; lights(-6, -2, 56, 66)      # radio and computers
+for z in (46.4, 49.6, 53.0): table(4.3, 7.2, z - .45, z + .45); [chair(x, z + q * .85, 180 if q > 0 else 0, mat='red') for x in (4.8, 5.7, 6.6) for q in (1, -1)]
+bx(1.3, 2.1, F, F + 1.0, 52.4, 55.7, 'greyplastic', r=.02, solid=True); bx(1.28, 2.14, F + 1.0, F + 1.05, 52.3, 55.75, 'steel'); [cyl((1.7, F + 1.12, 52.8 + i * .5), .13, .14, ('white', 'red', 'steel')[i % 3], seg=14) for i in range(6)]; bx(1.25, 1.7, F + 1.6, F + 2.3, 52.4, 55.7, 'white', r=.02); lights(3, 7, 44, 56)      # mess hall
+bx(-W + .14, -W + .95, F, F + .92, 44.3, 55.7, 'steel', r=.01, solid=True); [bx(-W + .2, -W + .9, F + .92, F + .97, 45 + i * 2.2, 46.6 + i * 2.2, 'black') for i in range(5)]; [cyl((-W + q, F + .985, 45.4 + i * 2.2 + e), .12, .02, 'hot', seg=14) for i in range(3) for q in (.36, .72) for e in (0, .8)]; bx(-5.0, -3.2, F, F + .92, 46, 54, 'steel', r=.02, solid=True); bx(-5.05, -3.15, F + .92, F + .97, 45.95, 54.05, 'greyplastic'); [cyl((-4.1 + .3 * math.sin(i * 2), F + 1.1, 46.8 + i * 1.05), .14, .26 if i % 2 else .14, ('steel', 'copper', 'chrome')[i % 3], seg=16) for i in range(7)]; locker(-2.0, -1.25, 44.3, 48.6, 3, -1, h=2.2, mat='steel'); bx(-5.2, -3.0, F + 2.1, F + 2.6, 46.5, 53.5, 'steel', r=.05); lights(-6, -2, 44, 56)      # kitchen
+bx(5.2, 7.2, F + .5, F + .7, 38.6, 39.5, 'sheet', r=.05, solid=True); bx(5.2, 7.2, F + .5, F + .7, 41.6, 42.5, 'sheet', r=.05, solid=True); [bx(x - .03, x + .03, F, F + .5, z - .03, z + .03, 'steel') for x in (5.3, 7.1) for z in (38.7, 39.4, 41.7, 42.4)]; [cyl((4.9, F + 1.0, z), .02, 2.0, 'steel', seg=8) for z in (38.6, 41.6)]; [bx(4.8, 5.0, F + 1.6, F + 1.9, z - .06, z + .06, 'scrg') for z in (38.6, 41.6)]; locker(1.3, 1.85, 42.1, 43.8, 3, 1, h=2.1, mat='white'); bx(1.86, 1.88, F + 1.4, F + 1.7, 42.85, 43.0, 'red'); bx(1.86, 1.88, F + 1.48, F + 1.62, 42.75, 43.1, 'red'); lights(2, 6, 37.4, 44)      # sick bay
+[(bx(-W + .14, -W + 1.3, F, F + 2.1, 37.6 + i * 1.6, 37.66 + i * 1.6, 'wallb', solid=True), bx(-W + .3, -W + .6, F + 2.0, F + 2.06, 38.2 + i * 1.6, 38.5 + i * 1.6, 'chrome')) for i in range(4)]; bx(-3.0, -1.3, F + .8, F + .9, 37.5, 38.1, 'white', r=.02, solid=True); [cyl((-1.7 - i * .75, F + .9, 37.85), .2, .03, 'steel', seg=16) for i in range(2)]; bx(-3.0, -1.3, F + 1.3, F + 2.1, 37.47, 37.49, 'chrome'); [(cyl((-2.0 - i * 1.1, F + .24, 43.4), .22, .46, 'white', seg=16, bevel=.04), bx(-2.2 - i * 1.1, -1.8 - i * 1.1, F + .4, F + .85, 43.65, 43.85, 'white', r=.03)) for i in range(3)]; lights(-6, -2, 37.4, 44)      # washroom
+# stairwell A (left) down to the lift-engine passage; store room opposite
+HL = (L + F) / 2
+def well(z0, z1, near, far):                                   # near: z where the flights start; far: the landing
+    flight(1.35, 2.95, near, F, far, HL); bx(1.2, 5.1, HL - .2, HL, min(far, far + (1.5 if far > near else -1.5)), max(far, far + (1.5 if far > near else -1.5)), 'deck', solid=True); flight(3.35, 4.95, far, HL, near, L)
+    q = far + (1.5 if far > near else -1.5); rails([(1.25, q), (5.05, q)], HL); rails([(1.25, far), (1.25, q)], HL); rails([(5.05, far), (5.05, q)], HL)
+well(*SA, 36.6, 29.8); bx(1.2, 3.2, F - .2, F, 36.55, 37.42, 'deck', solid=True); rails([(3.15, 37.3), (3.15, 28.3), (1.25, 28.3), (1.25, 35.0)], F); rails([(3.15, 28.3), (5.05, 28.3), (5.05, 37.3)], F); [locker(-W + .15, -W + .85, 27 + i * 3.3, 29.9 + i * 3.3, 4, 1) for i in range(3)]; locker(-4.6, -1.9, 27.2, 27.9, 4, 1, ax='z'); [bx(-4.6 + i * .9, -3.9 + i * .9, F, F + .6, 35.6, 36.3, ('orange', 'greenp', 'blue')[i], r=.03, solid=True) for i in range(3)]; lights(-6, -2, 26.2, 37.4); lights(2, 4, 28, 37.4)
+# ---------- lower front: the passage between the two sliding banks ----------
+slab(-1.2, 1.2, L, 26.2, 72.6, 'floorg'); slab(-W, -1.2, L, 26.2, 31.2, 'floorg'); slab(1.2, 5.2, L, 26.2, 38.2, 'floorg'); wall('z', 72.6, -1.3, 1.3, L, 9.6, mat='wallb'); [wall('x', s * 1.25, 38.2, 72.6, L, 9.6, mat='wallb', dado=False, win=[(39.4, 71.4, L + .95, L + 2.5)]) for s in (1, -1)]; wall('x', -1.25, 31.2, 38.2, L, 9.6, mat='wallb'); ceil(-1.3, 1.3, 9.6, 26.2, 72.6, 'wallb'); [tube([(s * 1.05, 9.3, 27), (s * 1.05, 9.3, 72)], .11, m, seg=10) for s, m in ((1, 'red'), (-1, 'pipe'))]; lights(-.4, .4, 26.2, 72.6, y=9.6, step=5, w=.2)
+wall('z', 38.2, 1.2, 5.2, L, 15.4, mat='wallb'); wall('x', 5.2, 26.2, 38.2, L, 15.4, mat='wallb'); wall('z', 31.2, -W, -1.2, L, 9.9, mat='wallb'); wall('x', -W, 26.2, 31.2, L, 9.9, mat='wallb'); ceil(-W, -1.2, 9.9, 26.2, 31.2, 'wallb'); ceil(1.2, 5.2, 15.35, 26.2, 28.2, 'wallb'); wall('x', 1.2, 26.2, 38.2, 9.6, 15.4, mat='wallb', dado=False)
+# maintenance shop
+desk('z', 31.1, -7.2, -4.2, -1, L); table(-6.8, -4.6, 27.6, 28.8, L, .9, 'steel'); [bx(-6.6 + i * .42, -6.35 + i * .42, L + .9, L + 1.0 + .05 * (i % 3), 27.9, 28.4, ('red', 'steel', 'yellow', 'copper', 'blue')[i], r=.01) for i in range(5)]; bx(-W + .1, -W + .16, L + 1.0, L + 2.4, 26.8, 30.6, 'wood'); [bx(-W + .16, -W + .2, L + 1.2 + (i % 3) * .4, L + 1.45 + (i % 3) * .4, 27 + i * .3, 27.08 + i * .3, ('steel', 'red', 'chrome')[i % 3]) for i in range(12)]; lights(-6, -2, 26.4, 31, y=9.9)
+# ---------- reactor hall ----------
+RZ = 13.1; slab(-W, W, L, -.1, 26.2, 'floorg'); [wall('x', s * W, 0, 26.2, L, 23.4, mat='wallb') for s in (1, -1)]; ceil(-W, W, 23.4, 0, 26.2, 'wallb'); wall('z', 0, -W, W, L, F, mat='wallb', gaps=[-5.6]); wall('z', 26.2, -W, W, L, F, mat='wallb', gaps=[0, -4.2]); wall('z', 0, -W, W, C, 23.4, mat='wallb', dado=False); wall('z', 26.2, -W, W, C, 23.4, mat='wallb', dado=False)
+lathe([(0, 0), (4.9, 0), (5.1, .3), (5.1, 1.2), (4.5, 1.6), (4.5, 8.4), (4.1, 10.2), (2.9, 11.6), (1.4, 12.3), (0, 12.4)], 'wallp', 'y', (0, L, RZ), seg=48).smooth(40); [lathe([(4.52, y), (4.72, y + .08), (4.72, y + .4), (4.52, y + .48)], m, 'y', (0, L, RZ), seg=48) for y, m in ((2.2, 'yellow'), (4.6, 'steel'), (7.6, 'yellow'))]; SOL.append(['cyl', 0, L + 6, RZ, 6, 4.75])
+for i in range(12): a = i * pi / 6 + .26; box((4.5 * math.sin(a), L + 3.75, RZ + 4.5 * math.cos(a)), (.95, 1.0, .3), 'dgrey', r=.08).rot('y', 0); cyl((4.6 * math.sin(a), L + 3.75, RZ + 4.6 * math.cos(a)), .34, .5, 'core', 'z', seg=20).rot('y', math.degrees(a), (4.6 * math.sin(a), L + 3.75, RZ + 4.6 * math.cos(a)))
+for i in range(8): a = i * pi / 4 + .39; tube([(3.4 * math.sin(a), L + 11.0, RZ + 3.4 * math.cos(a)), (3.5 * math.sin(a), 21.2, RZ + 3.5 * math.cos(a)), (3.5 * math.sin(a) * 1.7, 22.2, RZ + 3.5 * math.cos(a) * 1.8), (3.5 * math.sin(a) * 1.9, 23.4, RZ + 3.5 * math.cos(a) * 2.2)], .34, 'pipe' if i % 2 else 'copper', seg=14)
+cyl((0, L + 13.0, RZ), 1.0, 1.4, 'dgrey', seg=24, bevel=.06); [cyl((.55 * math.sin(a), L + 14.4, RZ + .55 * math.cos(a)), .09, 2.2, 'chrome', seg=10) for a in np.arange(6) * 1.047]
+for s in (1, -1):
+    for z in (2.6, 23.4): cyl((s * 5.9, L + 3.2, z), 1.05, 5.8, 'pipe', seg=26, bevel=.2); [cyl((s * 5.9, L + y, z), 1.1, .18, 'yellow', seg=26) for y in (1.2, 5.2)]; SOL.append(['cyl', s * 5.9, L + 3.2, z, 3.2, 1.1]); tube([(s * 5.9, L + 5.9, z), (s * 5.9, L + 6.9, z), (s * 4.3, L + 6.9, z + (3 if z < 13 else -3)), (s * 3.0, L + 6.9, z + (6.6 if z < 13 else -6.6))], .3, 'pipe', seg=12)
+    slab(s * 5.4, s * W, F, 2.6, 23.6, 'deck', .14); rails([(s * 5.45, 2.8), (s * 5.45, 23.4)], F)
+slab(-W, W, F, 0, 2.6, 'deck', .14); slab(-W, W, F, 23.6, 26.2, 'deck', .14); rails([(-5.45, 2.75), (5.45, 2.75)], F); rails([(-5.45, 23.45), (5.45, 23.45)], F); [bx(s * W - s * .05, s * W - s * .15, y, y + .16, z - 1.2, z + 1.2, 'lampw') for s in (1, -1) for y in (12.5, 20.5) for z in (4, 10, 16, 22)]
+# ---------- the cargo hold ----------
+slab(-6.75, 6.75, L, -56, -.1, 'floorg'); ceil(-6.8, 6.8, HC, -56, -10.6); ceil(-6.8, 1.2, HC, -10.6, 0); ceil(5.1, 6.8, HC, -10.6, 0); ceil(1.2, 5.1, HC, -1.2, 0); [wall('x', s * 6.76, -56, 0, L, HC, mat='wallb') for s in (1, -1)]
+[bx(s * 6.68, s * 6.4, L, HC, z - .16, z + .16, 'greyplastic') for s in (1, -1) for z in range(-54, 0, 6)]; [bx(a, b, HC - .3, HC, z - .16, z + .16, 'greyplastic') for z in range(-54, 0, 6) for a, b in ([(-6.6, 1.2), (5.1, 6.6)] if z == -6 else [(-6.6, 6.6)])]; [bx(x - .06, x + .06, L, L + .012, -55.6, -12, 'yellow') for x in (-5.2, 5.2)]; [cyl((x, L + .01, z), .1, .03, 'steel', seg=10) for x in (-3.4, 0, 3.4) for z in range(-54, -12, 4)]; [bx(s * 3.6 - .3, s * 3.6 + .3, HC - .36, HC - .3, z - 1.2, z + 1.2, 'lampw') for s in (1, -1) for z in range(-51, 0, 6)]
+[bx(s * 6.35, s * 6.68, L + 2.6, L + 3.3, z + 1.0, z + 4.8, 'red' if i % 3 == 0 else 'yellow', r=.04) for s in (1, -1) for i, z in enumerate(range(-54, -12, 6))]
+def cont(x, y, z, m, l=6.06): bx(x - 1.22, x + 1.22, y, y + 2.59, z - l / 2, z + l / 2, m, r=.03, solid=True); [bx(x + s * 1.22, x + s * 1.26, y + .15, y + 2.45, z - l / 2 + .2 + i * .42, z - l / 2 + .42 + i * .42, m) for s in (1, -1) for i in range(int(l / .42) - 0)]
+cont(-5.0, L, -7.2, 'blue'); cont(-5.0, L + 2.6, -7.2, 'orange'); [bx(-3.3 + i * 1.05, -2.35 + i * 1.05, L, L + .95, -2.2 - (i % 2), -1.25 - (i % 2), 'wood', r=.03, solid=True) for i in range(3)]; bx(-2.8, -1.85, L + .95, L + 1.9, -2.6, -1.65, 'wood', r=.03, solid=True)
+well(*SB, -2.0, -8.8); bx(1.2, 3.2, F - .2, F, -2.05, -1.18, 'deck', solid=True); rails([(1.25, -3.6), (1.25, -10.5), (5.05, -10.5), (5.05, -1.3)], F); rails([(3.15, -1.3), (3.15, -8.4)], F)
+# ---------- rear rooms ----------
+desk('z', -.14, -7.2, -1.8, -1, seed=4); desk('x', -W + .14, -10.8, -1.6, 1, seed=7); [chair(x, -1.6, 0) for x in (-5.8, -4.2, -2.8)]; [chair(-6.0, z, 90) for z in (-9.4, -7.2, -4.8)]; table(-4.2, -2.6, -9, -6); lights(-6, -2, -11.4, 0); lights(4, 7, -11, 0, w=.3)      # reactor control room
+for s in (1, -1):
+    for z0, z1 in ((-23, -11.4), (-35, -23)): [bunk(s, z1 - .35 - (i + 1) * 2.15 + .1, z1 - .35 - i * 2.15) for i in range(5)]; [locker(s * 1.25, s * 1.75, z0 + .3 + q, z0 + 2.9 + q, 4, s, h=1.95) if s > 0 else locker(-1.75, -1.25, z0 + .3 + q, z0 + 2.9 + q, 4, -1, h=1.95) for q in (0, 8.2)]; table(min(s * 3.4, s * 4.4), max(s * 3.4, s * 4.4), (z0 + z1) / 2 - 1, (z0 + z1) / 2 + 1); [chair(s * 3.9, (z0 + z1) / 2 + q, 0 if q < 0 else 180) for q in (-1.5, 1.5)]; lights(s * 2, s * 6, z0, z1)
+bx(5.6, 6.9, F, F + .45, -45.5, -37, 'fabric', r=.05, solid=True); bx(6.7, 7.4, F, F + .95, -45.6, -36.9, 'fabric', r=.08, solid=True); table(4.0, 4.9, -43, -39.5, h=.45); bx(1.3, 1.36, F + .8, F + 2.2, -45.5, -42.8, 'black'); bx(1.36, 1.38, F + .88, F + 2.12, -45.4, -42.9, 'scrb'); bx(2.4, 4.0, F + .72, F + .82, -46.6, -45.0, 'greenp', solid=False); SOL.append(r3(3.2, F + .4, -45.8, .8, .42, .8)); bx(2.3, 4.1, F + .66, F + .8, -46.7, -44.9, 'tablew'); [bx(x - .08, x + .08, F, F + .7, z - .08, z + .08, 'tablew') for x in (2.45, 3.95) for z in (-46.55, -45.05)]; [ball((2.8 + .22 * (i % 4), F + .85, -46.2 + .2 * (i // 2)), .035, ('red', 'yellow', 'white', 'blue')[i % 4], seg=10, rings=6) for i in range(8)]; lights(2, 6, -47, -35)      # lounge
+bx(-6.4, -4.4, F + .1, F + .28, -38, -36.6, 'black', r=.03, solid=True); [tube([(-6.3, F + .2, z), (-6.3, F + 1.2, z + .4), (-5.9, F + 1.2, z + .4)], .03, 'steel', seg=6) for z in (-37.8, -37.2)]; bx(-6.2, -4.6, F + .4, F + .5, -41.4, -40.9, 'red', r=.03, solid=True); tube([(-6.3, F + 1.1, -40.6), (-4.4, F + 1.1, -40.6)], .025, 'chrome', seg=8); [cyl((x, F + 1.1, -40.6), .22, .1, 'black', 'x', seg=20) for x in (-6.2, -6.05, -4.65, -4.5)]; [bx(-2.4, -1.35, F + y, F + y + .04, -46.6, -42.6, 'wood') for y in (.1, .55, 1.0, 1.45, 1.9)]; SOL.append(r3(-1.6, F + 1, -44.6, .35, 1, 2)); [bx(-1.95, -1.5, F + .14 + r_ * .45, F + .14 + r_ * .45 + .3 + .06 * math.sin(i * 3), -46.5 + i * .16, -46.38 + i * .16, ('red', 'blue', 'greenp', 'cream', 'orange', 'dgrey')[(i * 5 + r_) % 6]) for r_ in range(4) for i in range(23)]; lights(-6, -2, -47, -35)      # gym and library
+[locker(min(s * 1.4, s * 7.3), max(s * 1.4, s * 7.3), -51.8, -51.1, 7, 1, ax='z') for s in (1, -1)]; [bx(s * 6.0, s * 7.3, F, F + .5 + .25 * i, -50.6 + i * .9, -49.8 + i * .9, ('wood', 'cardb')[0], r=.03, solid=True) for s in (1, -1) for i in range(3)]; lights(2, 6, -52, -47); lights(-6, -2, -52, -47)
+import time; print(len(OBJ), len(SOL), len(DOORS)); finish('clin', 2048, 2.4, samples=20, quality=76, extra=dict(sol=SOL, hull=HULL, doors=DOORS))
