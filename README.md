@@ -2,7 +2,7 @@
 
 A 3D driving and flying game that runs in your web browser, on a computer or a phone.
 
-Drive a muscle car, a box truck, the Devel Sixteen, the ThrustSSC and the giant BELAZ 75710. Fly a cargo 777, the Lockheed CL-1201 and the Space Shuttle, all the way to the Moon. The world never ends, and crashes bend cars, knock down trees and leave craters.
+Drive a muscle car, a box truck, the Devel Sixteen, the ThrustSSC and the giant BELAZ 75710. Fly a cargo 777, an F-16, an AH-64 Apache helicopter, the Lockheed CL-1201 and the Space Shuttle, all the way to the Moon. The F-16 and the Apache can lock on to targets and launch missiles. The world never ends, and crashes bend cars, knock down trees and leave craters.
 
 ## How to play
 
@@ -25,6 +25,7 @@ Press Tab for the menu. The controls are shown on the screen.
 | `index.html`, `ui.css` | The page, the menus and the main game loop |
 | `sim.js` | Car physics, the ground and craters |
 | `fly.js`, `ships.js` | Aircraft physics and models |
+| `arms.js` | Targets, locking on and missiles |
 | `cargo.js`, `walk.js` | Cargo holds and walking around |
 | `damage.js`, `crush.js`, `mill.js` | Crash damage and the crushing works |
 | `world.js`, `nature.js`, `climate.js` | Land, road, plants, seasons and weather |

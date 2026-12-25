@@ -81,6 +81,8 @@ export const RUNWAY = { x: -260, half: 30, z0: -200, z1: 3500 };
 export const PAD = { x: -700, z: 520, r: 110 };
 export const PAD2 = { x: -930, z: 330, r: 45 };
 export const PAD3 = { x: -1650, z: 700, r: 235 };      // room for a 340 m wing
+export const STRIP2 = { x: -214, half: 12, z0: -200, z1: 1300 };      // a strip of its own for the fighter
+export const HPAD = { x: -306, z: -160, r: 13 };                     // and a round pad for the helicopter
 export const HALL = { x0: 40, x1: 140, z0: 22, z1: 154 };      // the crusher works and its yard
 function flat(x, z) {                            // 0 on the runway and the launch pads, 1 well away from them
   if (x > -60) { const hx = Math.max(HALL.x0 - 26 - x, x - HALL.x1, 0), hz = Math.max(HALL.z0 - z, z - HALL.z1, 0); return hx > 45 || hz > 45 ? 1 : ss(0, 45, Math.hypot(hx, hz)); }
@@ -116,7 +118,7 @@ const inCrater = (c, x, z) => {      // 1 at the rim, 0 in the middle. Oblique h
   return r / (c.R * (1 + 0.07 * Math.sin(2 * q + c.p[0]) + 0.055 * Math.sin(3 * q + c.p[1]) + 0.04 * Math.sin(5 * q + c.p[2])));
 };
 // tarmac and concrete sheets break round the hole and stay flat further out
-const tar = (x, z) => !PLACE.moon && ((x < ROAD.left && x > ROAD.right) || (Math.abs(x - RUNWAY.x) < RUNWAY.half && z > RUNWAY.z0 && z < RUNWAY.z1) || Math.hypot(x - PAD3.x, z - PAD3.z) < 196);
+const tar = (x, z) => !PLACE.moon && ((x < ROAD.left && x > ROAD.right) || (Math.abs(x - RUNWAY.x) < RUNWAY.half && z > RUNWAY.z0 && z < RUNWAY.z1) || (Math.abs(x - STRIP2.x) < STRIP2.half && z > STRIP2.z0 && z < STRIP2.z1) || Math.hypot(x - HPAD.x, z - HPAD.z) < HPAD.r || Math.hypot(x - PAD3.x, z - PAD3.z) < 196);
 export function craterD(x, z) {
   const L = craters(); let dig = 0, rim = 0, T = null;
   for (const c of L) {
@@ -211,6 +213,7 @@ export const forest = (x, z) => ss(0.565, 0.625, vnoise(x / 430, z / 430, 90) * 
 export function clearGround(x, z, m) {
   if (x < ROAD.left + 2 + m && x > ROAD.right - 2 - m) return true;
   if (Math.abs(x - RUNWAY.x) < RUNWAY.half + 4 + m * 5 && z > RUNWAY.z0 - 20 - m * 70 && z < RUNWAY.z1 + 20 + m * 70) return true;
+  if ((Math.abs(x - STRIP2.x) < STRIP2.half + 2 + m && z > STRIP2.z0 - 4 - m && z < STRIP2.z1 + 4 + m) || Math.hypot(x - HPAD.x, z - HPAD.z) < HPAD.r + 2 + m) return true;
   if (Math.hypot(x - PAD.x, z - PAD.z) < 72 + m * 9 || Math.hypot(x - PAD2.x, z - PAD2.z) < 36 + m * 4) return true;
   if (Math.hypot(x - PAD3.x, z - PAD3.z) < 196 + m * 3) return true; if (x > 13 - m && x < HALL.x1 + m && z > HALL.z0 - m && z < HALL.z1 + m) return true;
   return Math.abs(x - 24) < 5 + m * 5 && Math.abs(z) < 5 + m * 6;
@@ -249,7 +252,10 @@ export const TRUNK = { 0: [0.3, 2.4], 1: [0.17, 3.4], 2: [0.24, 2.4], 3: [0.25, 
 export const LAND = 0x0008ffff, RAMP = 0x0002fff7;
 const BUMPS = new Set();
 export class Ground {
-  constructor(world, R) { this.world = world; this.R = R; this.tiles = new Map(); this.strips = new Map(); }
+  constructor(world, R) { this.world = world; this.R = R; this.tiles = new Map(); this.strips = new Map(); this.hot = new Map(); this.now = 0; }
+  // keep a patch of solid ground somewhere else for a while: something is about to happen there
+  warm(wx, wz, until) { const f = (v) => Math.floor(v / TILE); for (const [a, b] of [[0, 0], [38, 38], [-38, 38], [38, -38], [-38, -38]]) { const i = f(wx + a), j = f(wz + b); this.addTile(i, j); this.hot.set(i + ',' + j, until); } if (!PLACE.moon && wx < ROAD.left + 20 && wx > ROAD.right - 20) { const i = Math.floor(wz / STRIP); this.addStrip(i); this.hot.set(i, until); } }
+  isHot(k) { const t = this.hot.get(k); if (t === undefined) return false; if (t > this.now) return true; this.hot.delete(k); return false; }
   addTile(ix, iz) {
     const k = ix + ',' + iz; if (this.tiles.has(k)) return;
     const hs = tileHeights(ix, iz), n = tileN(hs), c = this.world.createCollider(this.R.ColliderDesc.heightfield(n, n, hs, { x: TILE, y: 1, z: TILE }, this.R.HeightFieldFlags?.FIX_INTERNAL_EDGES)
@@ -323,10 +329,10 @@ export class Ground {
     }
     const near = low && !PLACE.moon && Math.abs(wx) < 1300;
     if (near) for (let i = Math.floor((wz - 700) / STRIP); i <= Math.floor((wz + 700 + Math.abs(vz)) / STRIP); i++) this.addStrip(i);
-    for (const [k, t] of this.tiles) if (!low || Math.abs((t.ix + 0.5) * TILE - wx) > 420 || Math.abs((t.iz + 0.5) * TILE - wz) > 420 + Math.abs(vz)) { this.drop(t.cs); this.tiles.delete(k); }
-    for (const [i, cs] of this.strips) if (!near || Math.abs((i + 0.5) * STRIP - wz) > 1300 + Math.abs(vz)) { this.drop(cs); this.strips.delete(i); }
+    for (const [k, t] of this.tiles) if (!(this.hot.size && this.isHot(k)) && (!low || Math.abs((t.ix + 0.5) * TILE - wx) > 420 || Math.abs((t.iz + 0.5) * TILE - wz) > 420 + Math.abs(vz))) { this.drop(t.cs); this.tiles.delete(k); }
+    for (const [i, cs] of this.strips) if (!(this.hot.size && this.isHot(i)) && (!near || Math.abs((i + 0.5) * STRIP - wz) > 1300 + Math.abs(vz))) { this.drop(cs); this.strips.delete(i); }
   }
-  reset() { for (const t of this.tiles.values()) this.drop(t.cs); for (const cs of this.strips.values()) this.drop(cs); this.tiles.clear(); this.strips.clear(); }
+  reset() { for (const t of this.tiles.values()) this.drop(t.cs); for (const cs of this.strips.values()) this.drop(cs); this.tiles.clear(); this.strips.clear(); this.hot.clear(); }
   has(x, z) { const wx = x + ORIGIN.x, wz = z + ORIGIN.z; return this.tiles.has(Math.floor(wx / TILE) + ',' + Math.floor(wz / TILE)) || (wx < ROAD.left && wx > ROAD.right && this.strips.has(Math.floor(wz / STRIP))); }
 }
 // move the whole physics world so that ORIGIN becomes x, z

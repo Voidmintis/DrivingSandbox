@@ -25,7 +25,7 @@ const flameMat = (a, b) => new THREE.ShaderMaterial({ transparent: true, depthWr
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }` });
-function flame(r0, r1, len, a = 0x9fc8ff, b = 0xff7a28) {      // points back along -Z from its position
+export function flame(r0, r1, len, a = 0x9fc8ff, b = 0xff7a28) {      // points back along -Z from its position
   const g = new THREE.CylinderGeometry(r0, r1, 1, 20, 8, true); g.rotateX(Math.PI / 2); g.translate(0, 0, -0.5);
   const m = new THREE.Mesh(g, flameMat(a, b)); m.scale.z = len; m.visible = false; m.renderOrder = 4; m.frustumCulled = false;
   m.userData.set = (k, t) => { m.visible = k > 0.02; m.material.uniforms.k.value = Math.min(1.6, k); m.material.uniforms.t.value = t; m.scale.z = len * (0.35 + 0.65 * Math.min(1.3, k)) * (0.94 + 0.1 * Math.random()); };
@@ -68,6 +68,28 @@ export async function buildCL() {
   const spareCl = g.clone(true);
   TPL.cl = { copy: () => cargoShell(spareCl.clone(true)), group: g, glass: { opacity: 1 }, mats, head: new THREE.Vector3(1.25, 17.42, 75.75), panels: [[1.45, 16.64, 77.27, 0.5, 0.3, 0.367], [-1.45, 16.64, 77.27, 0.5, 0.3, 0.367]], lifts: sets };
 }
+/* ---------- F-16 and Apache ---------- */
+export let ARMS = null;      // the three missiles: every aircraft hangs copies of these on its wings
+let armsP = null; const loadArms = () => armsP || (armsP = (window.ARMS_DATA ? Promise.resolve() : loadScript('arms-data.js')).then(async () => { const u = await unpack(window.ARMS_DATA); window.ARMS_DATA = null; ARMS = u.nodes; }));
+const WHEEL_R = { f16: { n: 0.235, l: 0.335, r: 0.335 }, apache: { t: 0.19, l: 0.36, r: 0.36 } };
+const marks = (kind) => (o) => { const m = /^wheel_([nlrt])$/.exec(o.name); if (m) o.userData.r = WHEEL_R[kind][m[1]]; };
+// a round badge with a star, in one quiet colour like a real grey jet
+function badge(size, color) { const { t } = screenTex(256, 256, (g) => { g.translate(128, 128); g.fillStyle = color; g.beginPath(); g.arc(0, 0, 84, 0, 7); g.fill(); g.fillRect(-124, -26, 248, 52); g.globalCompositeOperation = 'destination-out'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 31 : 80; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); g.fillRect(-116, -9, 34, 18); g.fillRect(82, -9, 34, 18); }); return new THREE.Mesh(new THREE.PlaneGeometry(size, size), M({ map: t, transparent: true, roughness: 0.6, depthWrite: false })); }
+const stick = (g, m, x, y, z, ry, rx = 0, to = null) => { m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); m.renderOrder = 1; g.add(m); if (to) hang(g, to, m); };
+export async function buildF16() {
+  await Promise.all([loadArms(), loadScript('f16-data.js')]); const { group: g, mats } = await unpack(window.F16_DATA); window.F16_DATA = null; g.traverse(marks('f16')); g.updateMatrixWorld(true);
+  for (const s of [1, -1]) { stick(g, decal('JTD', 0.95, 0.42, '#3a4149', 'bold'), s * 0.085, 4.12, -5.3, s * Math.PI / 2, 0, 'fin'); stick(g, decal('AF 88-162', 0.8, 0.17, '#3a4149', 'bold'), s * 0.1, 3.14, -4.75, s * Math.PI / 2, 0, 'fin'); stick(g, badge(0.52, '#454c54'), s * 0.728, 1.32, -0.05, s * Math.PI / 2); stick(g, decal('NO STEP', 0.5, 0.09, '#4a5159', 'bold'), s * 1.9, 2.262, -2.25, 0, -Math.PI / 2, s > 0 ? 'wing_L' : 'wing_R'); }
+  stick(g, badge(0.95, '#4b525a'), 2.75, 2.262, -1.6, 0, -Math.PI / 2, 'wing_L'); stick(g, decal('USAF', 1.5, 0.52, '#4b525a', 'bold'), -2.75, 2.262, -1.6, 0, -Math.PI / 2, 'wing_R');
+  const spareOne = g.clone(true); TPL.f16 = { copy: () => spareOne.clone(true), group: g, glass: mats.glass, mats, head: new THREE.Vector3(0, 2.84, 2.62), panels: [[0.255, 2.20, 3.689, 0.158, 0.158, 0, 0], [-0.255, 2.20, 3.689, 0.158, 0.158, 0, 1]], hud: [0, 2.632, 3.872, 0.19, 0.165, -0.489], arms: ['mshort', 'mshort', 'mlong', 'mlong', 'mlong', 'mlong'] };
+}
+export async function buildApache() {
+  await Promise.all([loadArms(), loadScript('apache-data.js')]); const { group: g, mats } = await unpack(window.APACHE_DATA); window.APACHE_DATA = null; g.traverse(marks('apache')); g.updateMatrixWorld(true);
+  for (const s of [1, -1]) { stick(g, decal('UNITED STATES ARMY', 1.9, 0.165, '#0d0e09', 'bold'), s * 0.366, 1.93, -4.75, s * (Math.PI / 2 + 0.042), 0); stick(g, decal('JTD 64', 0.62, 0.2, '#14150f', 'bold'), s * 0.125, 2.98, -8.55, s * Math.PI / 2, 0, 'fin'); }
+  const spareOne = g.clone(true), P = (y, z) => [[0.235, y, z, 0.166, 0.166, 0, 0], [-0.235, y, z, 0.166, 0.166, 0, 1]];
+  TPL.apache = { copy: () => spareOne.clone(true), group: g, glass: mats.glass, mats, head: new THREE.Vector3(0, 2.80, 1.50), seats: [new THREE.Vector3(0, 2.80, 1.50), new THREE.Vector3(0, 2.22, 2.88)], panels: [...P(1.74, 3.694), ...P(2.32, 2.314)], arms: Array(16).fill('mfat') };
+}
+// a soft see-through disc: what fast blades look like
+function blur(r0, r1) { const { t } = screenTex(256, 256, (g) => { for (let i = 0; i < 4; i++) for (let k = 0; k < 40; k++) { const a = i * Math.PI / 2 + k * 0.028; g.strokeStyle = `rgba(20,22,20,${0.5 * (1 - k / 40)})`; g.lineWidth = 4; g.beginPath(); g.moveTo(128 + Math.cos(a) * 126 * r0 / r1, 128 + Math.sin(a) * 126 * r0 / r1); g.lineTo(128 + Math.cos(a) * 126, 128 + Math.sin(a) * 126); g.stroke(); } g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(28,30,28,.22)'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.arc(128, 128, 126 * r0 / r1, 0, 7, true); g.fill(); }); const m = new THREE.Mesh(new THREE.PlaneGeometry(r1 * 2, r1 * 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: D2, opacity: 0 })); m.renderOrder = 3; m.userData.fx = true; m.visible = false; return m; }
 // the cargo version from outside: the same aircraft, with the inner walls of the smaller hold taken out and its name on the side
 function cargoShell(g) {
   const o = g.getObjectByName('root_body') || g.children.find((c) => c.isMesh && /body/.test(c.name)); if (o) {
@@ -121,7 +143,7 @@ export function poseSSC(car, dt, t) {
 }
 
 /* ---------- one plane or shuttle in the world ---------- */
-const _q1 = new THREE.Quaternion(), _X = new THREE.Vector3(1, 0, 0);
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _eu = new THREE.Euler(), _X = new THREE.Vector3(1, 0, 0), _Y = new THREE.Vector3(0, 1, 0);
 export class Ship {
   constructor(kind, scene, world, RAPIER, pos, heading, another) {
     this.kind = kind; this.isShip = true; this.T = TPL[kind]; this.version = kind === 'cl' ? (another ? 'cargo' : 'crew') : null; this.sim = new Flyer(world, RAPIER, kind, pos, heading, this.version === 'cargo' ? 'clc' : kind); this.root = another ? this.T.copy() : this.T.group; scene.add(this.root); this.scene = scene;
@@ -131,9 +153,52 @@ export class Ship {
     this.jets = []; this.door = this.n.cdoor && { n: this.n.cdoor, open: false, th: 0 };
     if (kind === 'plane') for (const x of [9.72, -9.72]) { const f = flame(0.62, 1.5, 26); f.position.set(x, 2.9, 4.5); this.root.add(f); hang(this.root, x > 0 ? 'engine_L' : 'engine_R', f); this.jets.push(f); }
     else if (kind === 'cl') { [30, 15.6, -15.6, -30].forEach((x, i) => { const f = flame(2.3, 3.4, 46); f.position.set(x, 24.4, -63); this.root.add(f); hang(this.root, 'eng_' + i, f); this.jets.push(f); const a = flame(2.9, 5.2, 105, 0x7ea8ff, 0xff6a1c), c = flame(1.5, 0.5, 60, 0xe8f2ff, 0x8fb4ff); this.burners = this.burners || []; for (const o of [a, c]) { o.position.set(x, 24.4, -62.6); this.root.add(o); hang(this.root, 'eng_' + i, o); this.burners.push(o); } }); this.lifts = this.T.lifts.map(G); this.banks = [G('bank_L'), G('bank_R')]; this.bx = this.banks.map((b) => b.position.x); this.gears = ['gear_n', 'gear_l1', 'gear_l2', 'gear_l3', 'gear_r1', 'gear_r2', 'gear_r3'].map(G); this.gy = this.gears.map((g) => g.position.y); this.cfans = [0, 1, 2, 3].map((i) => G('cfan_' + i)); this.root.traverse((o) => { if (/^clw_/.test(o.name)) { o.userData.r = 1.2; this.wheels.push(o); } }); this.stack = null; }
+    else if (kind === 'f16' || kind === 'apache') this.rig(G);
     else { let ei = 0; for (const [x, y] of [[0, 7.6], [1.42, 5.25], [-1.42, 5.25]]) { const f = flame(1.0, 1.6, 24, 0xbfd8ff, 0x6fa0ff); f.position.set(x, y, -18.8); this.root.add(f); hang(this.root, 'ssme_' + ei++, f); this.jets.push(f); } this.stack = null; }
-    { const S = screenTex(512, 400), mat = new THREE.MeshBasicMaterial({ map: S.t, toneMapped: false }); for (const [x, y, z, w, h, rx] of this.T.panels) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, Math.PI, 0, 'YXZ'); this.root.add(m); } this.panel = S; }
+    { const S = screenTex(512, 400), mat = new THREE.MeshBasicMaterial({ map: S.t, toneMapped: false }); const R2 = this.T.arms ? (this.radar = screenTex(400, 400)) : null, mat2 = R2 && new THREE.MeshBasicMaterial({ map: R2.t, toneMapped: false }); for (const [x, y, z, w, h, rx, page] of this.T.panels) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), page ? mat2 : mat); m.position.set(x, y, z); m.rotation.set(rx, Math.PI, 0, 'YXZ'); this.root.add(m); } this.panel = S; }
     this.snap(); this.snap();
+  }
+  /* ---------- the fighter and the helicopter: every moving part ---------- */
+  rig(G) {
+    const N = this.n; for (const k of ['stab_L', 'stab_R', 'flap_L', 'flap_R', 'rudder', 'nozzle', 'canopy', 'stick', 'throttle', 'gdoor_n', 'gdoor_l', 'gdoor_r', 'cdoor_f', 'cdoor_r', 'rotor', 'trotor', 'gun', 'tads', 'pnvs', 'stick_f', 'stick_r', 'coll_f', 'coll_r', 'pedal_L', 'pedal_R', 'pedal_fL', 'pedal_fR', 'pedal_rL', 'pedal_rR']) N[k] = G(k) || null; this.lid = { open: true, th: 1 }; this.ctl = { x: 0, y: 0, r: 0 }; this.seat = 0; this.aim = [0, 0]; this.T = Object.assign(Object.create(this.T), { head: this.T.head.clone() });
+    if (this.kind === 'f16') {
+      const a = flame(0.4, 0.62, 7.5, 0xa8c4ff, 0xff7a24), b = flame(0.3, 0.1, 5, 0xf2f6ff, 0x9fc0ff); for (const f of [a, b]) { f.position.set(0, 2.02, -6.75); this.root.add(f); hang(this.root, 'nozzle', f); } this.burn = [a, b];
+      const c = new THREE.Mesh(new THREE.CircleGeometry(0.44, 28), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); c.position.set(0, 2.02, -6.25); c.rotation.y = Math.PI; c.userData.fx = true; this.root.add(c); this.glow = c;
+      const [x, y, z, w, h, rx] = this.T.hud, H = (this.hud = screenTex(384, 332)), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: H.t, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); m.position.set(x, y, z); m.rotation.set(-rx, Math.PI, 0, 'YXZ'); m.renderOrder = 6; m.userData.fx = true; this.root.add(m); this.hudM = m;
+    } else { const a = blur(1.0, 7.25), b = blur(0.2, 1.4); a.rotation.x = -Math.PI / 2; a.position.set(0, 3.74, 0.3); b.rotation.y = Math.PI / 2; b.position.set(0.36, 3.42, -8.72); this.root.add(a); this.root.add(b); this.discs = [a, b]; this.blade = 0; this.tail = 0; }
+    this.racks = this.T.arms.map((name, i) => { const n = G('msl_' + i), m = ARMS[name].clone(true); m.position.set(0, 0, 0); m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); if (this.kind === 'f16') m.rotation.z = Math.PI / 4 * 0; n.add(m); return { n, m, name, full: true }; });
+  }
+  get left() { let k = 0; for (const r of this.racks || []) if (r.full && this.rackOn(r)) k++; return k; }
+  rackOn(r) { for (let o = r.n; o && o !== this.root; o = o.parent) if (!o.visible) return false; return true; }
+  reload() { for (const r of this.racks || []) { r.full = true; r.m.visible = true; } }
+  take() {      // let go of the next one: where it hangs, and which kind
+    const order = this.sim.spec.arms.order; for (const i of order) { const r = this.racks[i]; if (!r.full || !this.rackOn(r)) continue; r.full = false; r.m.visible = false; this.root.position.copy(this.curP); this.root.quaternion.copy(this.curQ); this.root.updateMatrixWorld(true); const p = r.n.getWorldPosition(new THREE.Vector3()), q = this.root.quaternion.clone(); return { p, q, name: r.name, side: Math.sign(r.n.getWorldPosition(_vp).sub(this.root.position).applyQuaternion(_q1.copy(q).invert()).x) || 1 }; } return null;
+  }
+  poseSmall(k, dt, t) {
+    const s = this.sim, N = this.n, I = s.input, C = this.ctl, ez = 1 - Math.exp(-dt * 9), jet = this.kind === 'f16'; C.x += ((I.roll || I.mx || 0) - C.x) * ez; C.y += (Math.max(-1, Math.min(1, (jet ? I.my : 0) + I.up)) - C.y) * ez; C.r += ((I.mx || 0) - C.r) * ez; const L = this.lid; L.th += THREE.MathUtils.clamp((L.open ? 1 : 0) - L.th, -dt * 0.75, dt * 0.75); const o = L.th * L.th * (3 - 2 * L.th);
+    if (jet) {
+      const d = this.damage; N.gear_n_h.rotation.x = k * 1.5; N.gear_n_h.rotation.y = s.onGround ? s.steer : 0; N.gear_n_h.position.y = this.gearY.gear_n_h + k * 0.14; for (const [q, e] of [['l', 1], ['r', -1]]) { const n = N['gear_' + q + '_h']; n.rotation.set(-k * 1.5, 0, -e * 0.68 * k); n.position.y = this.gearY['gear_' + q + '_h'] + k * 0.16; }
+      for (const q of ['gear_n_h', 'gear_l_h', 'gear_r_h']) N[q].visible = s.gearPos > 0.01 && !d?.gone(q); const g = Math.min(1, s.gearPos * 3), dr = g * g * (3 - 2 * g) * 1.5; N.gdoor_n.rotation.z = dr; N.gdoor_l.rotation.z = dr; N.gdoor_r.rotation.z = -dr;
+      const slow = s.onGround || s.gearPos > 0.5 ? 0.3 : 0; N.stab_L.rotation.x = (C.y * 0.32 + C.x * 0.12) * 1; N.stab_R.rotation.x = C.y * 0.32 - C.x * 0.12; N.flap_L.rotation.x = -(slow - C.x * 0.3); N.flap_R.rotation.x = -(slow + C.x * 0.3); N.rudder.rotation.y = -C.r * 0.3;
+      const b = s.boost, n = (this.noz = (this.noz ?? 1) + ((b > 0.1 ? 1.1 : 1.0 - 0.2 * Math.max(0, s.n1 - 0.3)) - (this.noz ?? 1)) * Math.min(1, dt * 5)); N.nozzle.scale.set(n, n, 1); this.burn[0].userData.set(b * 1.35, t); this.burn[1].userData.set(b * 1.15, t * 1.3); this.glow.material.opacity = Math.min(1, 0.16 * s.n1 + 1.1 * b);
+      N.canopy.rotation.x = -o * 0.6; N.stick.rotation.set(C.y * -0.16, 0, C.x * 0.16); N.throttle.rotation.x = (s.throttle - 0.5) * 0.7; N.pedal_L.rotation.x = -C.r * 0.16; N.pedal_R.rotation.x = C.r * 0.16;
+    } else {
+      this.blade = (this.blade + s.rpm * 30.3 * dt) % 6.283; this.tail = (this.tail + s.rpm * 147 * dt) % 6.283; _q1.setFromEuler(_eu.set(C.y * -0.05, 0, C.x * 0.05)); N.rotor.quaternion.copy(_q1).multiply(_q2.setFromAxisAngle(_Y, this.blade)); N.trotor.rotation.x = this.tail; const f = Math.max(0, (s.rpm - 0.35) / 0.65), g = !this.damage?.gone('rotor'); this.discs[0].visible = g && f > 0.02; this.discs[0].material.opacity = 0.42 * f; this.discs[0].rotation.z += dt * 2.1 * s.rpm; this.discs[1].visible = !this.damage?.gone('trotor') && !this.damage?.gone('fin') && f > 0.02; this.discs[1].material.opacity = 0.6 * f; this.discs[1].rotation.x += dt * 3;
+      N.cdoor_f.rotation.z = N.cdoor_r.rotation.z = -o * 1.45; for (const q of ['f', 'r']) { N['stick_' + q].rotation.set(C.y * -0.14, 0, C.x * 0.14); N['coll_' + q].rotation.x = -0.02 - s.throttle * 0.28; N['pedal_' + q + 'L'].rotation.x = -C.r * 0.16; N['pedal_' + q + 'R'].rotation.x = C.r * 0.16; }
+      const [ay, ap] = this.aim, e2 = Math.min(1, dt * 4); for (const [n, m] of [['tads', 1.6], ['gun', 1.4], ['pnvs', 1.6]]) { const q = N[n]; q.rotation.order = 'YXZ'; q.rotation.y += (THREE.MathUtils.clamp(ay, -m, m) - q.rotation.y) * e2; q.rotation.x += (THREE.MathUtils.clamp(-ap, n === 'gun' ? -0.1 : -0.35, 0.55) - q.rotation.x) * e2; }
+    }
+    if ((this.rt = (this.rt || 0) + dt) > 0.1 && this.live) { this.rt = 0; this.drawRadar(); if (this.hud) this.drawHud(); }
+  }
+  // the targets around you, seen from above, nose up
+  drawRadar() {
+    const { g, t } = this.radar, S = this.scope || { list: [], range: 4000 }, W = 400; g.fillStyle = '#04080a'; g.fillRect(0, 0, W, W); g.strokeStyle = '#1d6b4c'; g.lineWidth = 2; for (const r of [90, 180, 270]) { g.beginPath(); g.arc(200, 330, r, Math.PI, 0); g.stroke(); } g.beginPath(); g.moveTo(200, 330); g.lineTo(200 - 190, 330 - 250); g.moveTo(200, 330); g.lineTo(200 + 190, 330 - 250); g.stroke(); g.fillStyle = '#4dff88'; g.beginPath(); g.moveTo(200, 316); g.lineTo(210, 342); g.lineTo(190, 342); g.fill(); const k = 270 / S.range;
+    for (const [x, z, on] of S.list) { const X = 200 - x * k, Y = 330 - z * k; if (Y < 30 || X < 8 || X > 392 || Y > 350) continue; g.fillStyle = on ? (S.lock ? '#ff5a4d' : '#ffc857') : '#9fe8c0'; g.fillRect(X - 5, Y - 5, 10, 10); if (on) { g.strokeStyle = g.fillStyle; g.lineWidth = 3; g.strokeRect(X - 14, Y - 14, 28, 28); } }
+    g.font = 'bold 26px Arial'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#dfe6ee'; g.fillText(S.name ? S.name.slice(0, 17) : 'NO TARGET', 12, 20); g.textAlign = 'right'; g.fillStyle = S.lock ? '#ff5a4d' : '#ffc857'; g.fillText(S.name ? (S.lock ? 'LOCK' : S.dist || '') : '', 388, 20); g.textAlign = 'left'; g.fillStyle = '#4dff88'; g.fillText(`MSL ${this.left}`, 12, 380); g.textAlign = 'right'; g.fillText((S.range / 1609).toFixed(S.range < 4000 ? 1 : 0) + ' MI', 388, 380); t.needsUpdate = true;
+  }
+  // green figures that float in front of the pilot: speed, height, heading, a level line and the target box
+  drawHud() {
+    const { c, g, t } = this.hud, s = this.sim, W = c.width, H = c.height, f = s.forward(), u = s.up(), pitch = Math.asin(THREE.MathUtils.clamp(f.y, -1, 1)), bank = Math.atan2(u.x * -f.z + u.z * f.x, u.y); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = '#3dff7a'; g.lineWidth = 3; g.save(); g.beginPath(); g.rect(78, 46, W - 156, H - 86); g.clip(); g.translate(W / 2, H / 2); g.rotate(-bank); const px = 520; for (let d = -80; d <= 80; d += 10) { const y = (pitch - d * Math.PI / 180) * px; if (Math.abs(y) > 200) continue; const w = d ? 34 : 96; g.setLineDash(d < 0 ? [8, 6] : []); g.beginPath(); g.moveTo(-w - 16, y); g.lineTo(-16, y); g.moveTo(16, y); g.lineTo(w + 16, y); g.stroke(); } g.setLineDash([]); g.restore();
+    g.beginPath(); g.arc(W / 2, H / 2, 8, 0, 7); g.moveTo(W / 2 - 24, H / 2); g.lineTo(W / 2 - 8, H / 2); g.moveTo(W / 2 + 8, H / 2); g.lineTo(W / 2 + 24, H / 2); g.moveTo(W / 2, H / 2 - 8); g.lineTo(W / 2, H / 2 - 18); g.stroke(); g.font = 'bold 27px Arial'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(Math.round(s.mph()), 8, H / 2); g.textAlign = 'right'; g.fillText(Math.round(s.height() * 3.281).toLocaleString(), W - 6, H / 2); g.textAlign = 'center'; const hd = ((-s.heading() * 57.3) % 360 + 360) % 360; g.fillText(String(Math.round(hd)).padStart(3, '0'), W / 2, 22); g.font = 'bold 21px Arial'; g.textAlign = 'left'; g.fillText((s.load || 1).toFixed(1) + ' G', 8, H - 18); g.textAlign = 'right'; g.fillText(this.scope?.name ? (this.scope.lock ? 'LOCK ' : '') + (this.scope.dist || '') : 'MSL ' + this.left, W - 8, H - 18); t.needsUpdate = true;
   }
   setStack(on) {
     if (on && !this.stack) { this.stack = buildStack(); this.root.add(this.stack.tank, ...this.stack.srb); }
@@ -150,7 +215,7 @@ export class Ship {
     for (const w of this.wheels) w.quaternion.setFromAxisAngle(_X, this.spin / w.userData.r);
     const k = a * a * (3 - 2 * a);
     if (this.door) { const d = this.door; d.th += THREE.MathUtils.clamp((d.open ? 1.62 : 0) - d.th, -dt * 2.6, dt * 2.6); d.n.rotation.y = d.th; }
-    if (this.kind === 'cl') this.poseCL(k, dt, t);
+    if (this.lid) this.poseSmall(k, dt, t); else if (this.kind === 'cl') this.poseCL(k, dt, t);
     else if (this.kind === 'plane') { N.gear_n_h.rotation.x = -k * 1.75; N.gear_n_h.rotation.y = s.onGround ? s.steer : 0; N.gear_l_h.rotation.z = -k * 1.5; N.gear_r_h.rotation.z = k * 1.5; N.gear_l_h.position.y = this.gearY.gear_l_h + k * 0.7; N.gear_r_h.position.y = this.gearY.gear_r_h + k * 0.7; N.gear_n_h.position.y = this.gearY.gear_n_h + k * 0.7; for (const q of ['gear_n_h', 'gear_l_h', 'gear_r_h']) N[q].visible = g > 0.01 && !this.damage?.gone(q); N.yoke.rotation.z = N.yoke2.rotation.z = -s.input.mx * 0.9; const f = (this.fa = ((this.fa || 0) + dt * (4 + s.n1 * 46) * (s.n1 > 0.01 ? 1 : 0)) % 6.283); N.fan_l.rotation.z = N.fan_r.rotation.z = f; N.ramp.rotation.x = s.ramp.a; N.toe.rotation.x = s.ramp.toe; N.toe.visible = s.ramp.pos > 0.02; }
     else { N.gear_n_h.rotation.x = -k * 1.6; N.gear_m_h.rotation.x = -k * 1.5; for (const q of ['gear_n_h', 'gear_m_h']) { N[q].visible = g > 0.02 && !this.damage?.gone(q); N[q].position.y = this.gearY[q] + k * 0.5; } for (const q of ['door_n_h', 'door_m_h']) { const o = Math.min(1, g * 2.5); N[q].visible = g > 0.01; N[q].scale.y = Math.max(0.03, o); } N.yoke.rotation.z = -s.input.mx * 0.35; N.yoke.rotation.x = s.input.my * 0.3; }
     const L = s.launch, burn = L ? (L.t > -6 ? 1 : 0) : s.engine ? Math.max(0, s.n1 - 0.2) / 0.8 : 0;
@@ -173,6 +238,14 @@ export class Ship {
     g.fillStyle = '#4dff88'; g.font = 'bold 22px Arial'; g.fillText('MPH', 57, 126); g.fillText('FEET', 455, 126); g.fillText('POWER ' + Math.round(s.n1 * 100) + '%', 130, 352); g.fillStyle = s.gearPos > 0.95 ? '#4dff88' : s.gearPos < 0.05 ? '#8b93a3' : '#ffd34d'; g.fillText(s.gearPos > 0.95 ? 'GEAR DOWN' : s.gearPos < 0.05 ? 'GEAR UP' : 'GEAR MOVING', 376, 352); t.needsUpdate = true;
   }
   toggleCargo() {}
+}
+
+/* ---------- helicopter sound: four thumps a turn, a tail rotor buzz and a turbine whine ---------- */
+export function makeRotor(ctx, out) {
+  const sr = ctx.sampleRate, len = 0.2074 * 4, nb = ctx.createBuffer(1, Math.floor(sr * len), sr), d = nb.getChannelData(0), beat = len / 16; let b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, k = Math.floor(t / beat), u = t - k * beat, a = 0.9 + 0.1 * Math.sin(k * 1.7); b = b * 0.86 + (Math.random() * 2 - 1) * 0.14; d[i] = a * (Math.sin(6.283 * (62 * u - 190 * u * u)) * Math.exp(-u * 46) * Math.min(1, u * 260) + b * 2.0 * Math.exp(-Math.pow((u - 0.012) / 0.013, 2)) * 0.8 + b * 0.18) * 0.72; }
+  const bus = ctx.createGain(); bus.gain.value = 0; const muf = ctx.createBiquadFilter(); muf.type = 'lowpass'; muf.frequency.value = 9000; bus.connect(muf); muf.connect(out); const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; const sg = ctx.createGain(); sg.gain.value = 0; s.connect(sg); sg.connect(bus); s.start();
+  const osc = (type, f, q) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; const F = ctx.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = q; const g = ctx.createGain(); g.gain.value = 0; o.connect(F); F.connect(g); g.connect(bus); o.start(); return { o, g }; }, tail = osc('sawtooth', 94, 420), whine = osc('triangle', 2400, 6000), whine2 = osc('sine', 3100, 8000);
+  return { set({ rpm, load, vol, inside }) { const t = ctx.currentTime, S = (p, v, k = 0.08) => p.setTargetAtTime(v, t, k), r = Math.max(0.02, rpm); S(bus.gain, vol, 0.1); S(muf.frequency, inside ? 900 : 9000); S(s.playbackRate, r, 0.05); S(sg.gain, rpm > 0.02 ? (0.35 + 0.75 * load) * Math.min(1, rpm * 1.4) : 0); S(tail.o.frequency, 94 * r); S(tail.g.gain, 0.05 * rpm); S(whine.o.frequency, 600 + 1900 * r, 0.2); S(whine.g.gain, 0.022 * Math.min(1, rpm * 2)); S(whine2.o.frequency, 800 + 2400 * r, 0.2); S(whine2.g.gain, 0.01 * Math.min(1, rpm * 2)); } };
 }
 
 /* ---------- jet, rocket and wind sound, made from noise ---------- */

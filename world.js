@@ -1,6 +1,6 @@
 // world.js - what the endless world looks like: ground, road, water, sky, the globe and splashes. The shapes come from sim.js.
 import * as THREE from 'three';
-import { PLACE, ORIGIN, WATER, ROAD, RUNWAY, PAD, PAD2, PAD3, TILE, RES, STRIP, R_EARTH, WAVES, groundYw, roadY, tileHeights, isBridge, bumpsIn, toLatLon, hash, vnoise, setOcean, clearHeights, forest, clearGround, setLand, region, baseYw, craterD, craters, scar, crTouch, FINE, between, tileN } from './sim.js';
+import { PLACE, ORIGIN, WATER, ROAD, RUNWAY, PAD, PAD2, PAD3, STRIP2, HPAD, TILE, RES, STRIP, R_EARTH, WAVES, groundYw, roadY, tileHeights, isBridge, bumpsIn, toLatLon, hash, vnoise, setOcean, clearHeights, forest, clearGround, setLand, region, baseYw, craterD, craters, scar, crTouch, FINE, between, tileN } from './sim.js';
 import { N, C, update as climate } from './climate.js';
 import * as Nature from './nature.js';
 export { N, C, Nature };
@@ -100,7 +100,7 @@ function setHoles() { let n = 0; if (!PLACE.moon) for (let i = CRn.length - 1; i
 let CRn = [];
 // a new crater, or one that has been filled in: draw every square it touches again, right now
 export function dent(c) {
-  CRn = PLACE.moon ? [] : craters().filter((q) => (q.x + q.R * 2 > ROAD.right && q.x - q.R * 2 < ROAD.left) || (Math.abs(q.x - RUNWAY.x) < RUNWAY.half + q.R * 2) || Math.hypot(q.x - PAD3.x, q.z - PAD3.z) < 200 + q.R * 2);
+  CRn = PLACE.moon ? [] : craters().filter((q) => (q.x + q.R * 2 > ROAD.right && q.x - q.R * 2 < ROAD.left) || (Math.abs(q.x - RUNWAY.x) < RUNWAY.half + q.R * 2) || Math.abs(q.x - STRIP2.x) < STRIP2.half + q.R * 2 || Math.hypot(q.x - HPAD.x, q.z - HPAD.z) < HPAD.r + q.R * 2 || Math.hypot(q.x - PAD3.x, q.z - PAD3.z) < 200 + q.R * 2);
   for (const [k, nd] of nodes) { const z = TILE * 2 ** nd.L; if (nd.L > 6 || c.x + c.reach < nd.x0 || c.x - c.reach > nd.x0 + z || c.z + c.reach < nd.z0 || c.z - c.reach > nd.z0 + z) continue; if (frameNo - nd.used > 2 && !drawn.has(nd)) { freeNode(nd); nodes.delete(k); continue; } const q = buildNode(nd.L, Math.round(nd.x0 / z), Math.round(nd.z0 / z)); q.mesh.visible = false; freeNode(nd); nodes.set(k, q); drawn.delete(nd); }
   if (!PLACE.moon && c.x + c.reach > ROAD.right && c.x - c.reach < ROAD.left) for (const [i, q] of strips) if (c.z + c.reach > i * STRIP && c.z - c.reach < (i + 1) * STRIP) { freeStrip(q); const n = buildStrip(i); strips.set(i, n); roadGroup.add(n.g); }
   tuftAt.x = 1e9; Nature.forget();
@@ -305,6 +305,11 @@ function buildAirfield() {
   for (const [z, r, s] of [[70, Math.PI, '36'], [L - 70, 0, '18']]) { const n = new THREE.Mesh(new THREE.PlaneGeometry(16, 20), new THREE.MeshBasicMaterial({ transparent: true, map: tex(canvas(256, 320, (c) => { c.fillStyle = '#f2f4f6'; c.font = 'bold 250px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, 128, 170, 240); }), false) })); holes(n.material); n.rotation.set(-Math.PI / 2, 0, r); n.position.set(0, 0.05, z); g.add(n); }
   const lamps = []; for (let z = 0; z <= L; z += 60) for (const x of [-W / 2 - 1.5, W / 2 + 1.5]) lamps.push([x, 0.25, z, 0.3, 0.5, 0.3]); g.add(new THREE.Mesh(boxes(lamps), new THREE.MeshStandardMaterial({ color: 0xfff4cf, emissive: 0xffe7a0, emissiveIntensity: 1.5 })));
   addStatic(g, RUNWAY.x, 0, RUNWAY.z0, 12000);
+  { // the fighter's own strip, and a pad with a big H for the helicopter
+    const S = STRIP2, L2 = S.z1 - S.z0, m = new THREE.MeshStandardMaterial({ map: tex(canvas(256, 1024, (g, w, h) => { g.fillStyle = '#4f5257'; g.fillRect(0, 0, w, h); for (let i = 0; i < 6000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.fillStyle = '#e9c22c'; g.fillRect(w / 2 - 2, 0, 5, h * 0.55); g.fillStyle = '#eef0f2'; g.fillRect(6, 0, 4, h); g.fillRect(w - 10, 0, 4, h); })), roughness: 0.92 }); m.map.repeat.set(1, L2 / 40); holes(m);
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(S.half * 2, L2), m); q.rotation.x = -Math.PI / 2; q.position.set(0, 0.03, L2 / 2); q.receiveShadow = true; const G = new THREE.Group(); G.add(q); addStatic(G, S.x, 0, S.z0, 9000);
+    const pm = new THREE.MeshStandardMaterial({ map: tex(canvas(1024, 1024, (g, w) => { g.fillStyle = '#6d7177'; g.fillRect(0, 0, w, w); for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)'; g.fillRect(Math.random() * w, Math.random() * w, 3, 3); } g.strokeStyle = '#f2f4f6'; g.lineWidth = 26; g.beginPath(); g.arc(w / 2, w / 2, w * 0.44, 0, 7); g.stroke(); g.fillStyle = '#f2f4f6'; g.fillRect(352, 300, 70, 424); g.fillRect(602, 300, 70, 424); g.fillRect(352, 478, 320, 68); }), false), roughness: 0.92 }); holes(pm); const d = new THREE.Mesh(new THREE.CircleGeometry(HPAD.r, 48), pm); d.rotation.set(-Math.PI / 2, 0, Math.PI); d.position.y = 0.04; d.receiveShadow = true; const G2 = new THREE.Group(); G2.add(d); const lamps2 = []; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; lamps2.push([Math.cos(a) * (HPAD.r + 0.7), 0.12, Math.sin(a) * (HPAD.r + 0.7), 0.28, 0.24, 0.28]); } G2.add(new THREE.Mesh(boxes(lamps2), new THREE.MeshStandardMaterial({ color: 0x9dffc4, emissive: 0x4dff9a, emissiveIntensity: 1.6 }))); addStatic(G2, HPAD.x, 0, HPAD.z, 5000);
+  }
   // launch pads
   for (const [P, r] of [[PAD, 70], [PAD2, 34]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 1, 0.3, 48), concrete); c.receiveShadow = true; addStatic(c, P.x, 0.12, P.z); }
   const tower = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: 0x9c3a2c, roughness: 0.6, metalness: 0.3 }), T = [], X = 0;
@@ -389,7 +394,7 @@ export function splash(x, z, mass, v, vx = 0, vz = 0) {
 }
 export function spray(x, z, mass, v, vx, vz) { const s = Math.min(2.2, Math.pow(mass, 0.2) * 0.13); for (let i = 0; i < (touch ? 1 : 3); i++) puff(x + rr(1.5), WATER + 0.1, z + rr(1.5), vx * 0.3 + rr(v * 0.12), 1 + Math.random() * v * 0.14, vz * 0.3 + rr(v * 0.12), 1.1, s, s * 3, 0.8, 0.89, 0.94, 0.5, 9.8, 0.5, WATER - 0.2); if (Math.random() < 0.05) ripple(x, z, Math.min(2.5, 0.3 + v * 0.05)); }
 // concrete and tarmac that is not a road: the yard of the crushing works and the CL-1201 pad (map position)
-export const paved = (x, z) => Math.hypot(x - PAD3.x, z - PAD3.z) < 197 || (x > 11.7 && ((x < 53 && Math.abs(z - 88) < 17.4) || (x > 48.6 && x < 131.4 && Math.abs(z - 88) < 61.4)));
+export const paved = (x, z) => (Math.abs(x - STRIP2.x) < STRIP2.half + 0.5 && z > STRIP2.z0 - 0.5 && z < STRIP2.z1 + 0.5) || Math.hypot(x - HPAD.x, z - HPAD.z) < HPAD.r + 0.4 || Math.hypot(x - PAD3.x, z - PAD3.z) < 197 || (x > 11.7 && ((x < 53 && Math.abs(z - 88) < 17.4) || (x > 48.6 && x < 131.4 && Math.abs(z - 88) < 61.4)));
 export function dirt(x, y, z, mass, v, vx = 0, vz = 0) {      // hitting grass: clods of turf and a cloud of dust
   if (paved(x + ORIGIN.x, z + ORIGIN.z)) { for (let i = 0; i < 6; i++) puff(x + Math.random() * 2 - 1, y + 0.2, z + Math.random() * 2 - 1, Math.random() * 3 - 1.5, 0.8, Math.random() * 3 - 1.5, 1.2, 0.5, 2.4, 0.6, 0.59, 0.57, 0.25, -0.1, 1.5); return; }
   const up = Math.min(38, 1.5 + 0.4 * Math.pow(Math.sqrt(mass) * v, 0.42)), n = Math.min(touch ? 110 : 340, 20 + up * 9);

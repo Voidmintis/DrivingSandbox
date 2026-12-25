@@ -43,6 +43,15 @@ export const FLY = {
     boxes: [[0, 5.6, 0.6, 2.5, 2.6, 17.6], [6.2, 3.3, -7, 4.6, 0.35, 5], [-6.2, 3.3, -7, 4.6, 0.35, 5], [0, 12.4, -14.6, 0.3, 3.4, 2.4]],
     wheels: [[0.25, 0.44, 14.99], [-0.25, 0.44, 14.99], [3.49, 0.592, -4.73], [-3.49, 0.592, -4.73]], radii: [0.43, 0.43, 0.575, 0.575], rest: 0.5, stiffness: 30, span: 12, len: 18, belly: 2.9, floatVol: 420 },
 };
+// F-16: 15 m long, 26,500 lb, 29,000 lb of thrust with the afterburner. It rolls and pulls far harder than anything else here
+FLY.f16 = { name: 'F-16 Fighting Falcon', kind: 'f16', jet: true, mass: 12000, lb: 26500, com: [0, 1.7, -1.0], stall: 56, top: 270, push: 3.7, ceiling: 15240, pitch: 1.3, roll: 3.6, bank: 1.36, turn: 80,
+  boxes: [[0, 1.95, 0.4, 0.72, 0.6, 5.4], [2.85, 2.17, -1.6, 1.85, 0.09, 1.35], [-2.85, 2.17, -1.6, 1.85, 0.09, 1.35], [0, 3.75, -5.4, 0.07, 1.1, 0.95], [2.05, 2.03, -5.7, 0.85, 0.05, 0.85], [-2.05, 2.03, -5.7, 0.85, 0.05, 0.85], [0, 1.3, 0.2, 0.62, 0.38, 2.5], [0, 2.0, 6.5, 0.2, 0.2, 0.9], [0, 2.0, -6.3, 0.5, 0.5, 0.9]], names: [null, 'wing_L', 'wing_R', 'fin', 'stab_L', 'stab_R', null, null, 'nozzle'],
+  wheels: [[0.06, 0.235, 2.05], [-0.06, 0.235, 2.05], [1.13, 0.335, -1.55], [-1.13, 0.335, -1.55]], radii: [0.235, 0.235, 0.335, 0.335], rest: 0.3, mount: 0.8, stiffness: 40, stiffs: [12.5, 12.5, 69, 69], span: 4.8, len: 7.5, belly: 0.9, tall: 2.6, floatVol: 24, fh: 1.8, arms: { n: 6, range: 12000, cone: 0.62, lock: 1.1, order: [0, 1, 2, 3, 4, 5] } };
+// AH-64: 17,650 lb, 48 ft rotor, about 180 mph flat out. Heavy and steady: let go of everything and it hangs there
+FLY.apache = { name: 'AH-64 Apache', kind: 'apache', heli: true, mass: 8000, lb: 17650, com: [0, 1.75, 0.15], stall: 20, top: 80, push: 3, ceiling: 6400, climb: 11, sink: 9, yaw: 1.15, pitch: 0.4, roll: 0.4, bank: 0.4, turn: 1,
+  boxes: [[0, 1.55, 1.9, 0.6, 0.62, 3.1], [0, 2.5, -0.1, 1.25, 0.45, 1.8], [0, 1.9, -5.6, 0.26, 0.34, 3.2], [0, 2.95, -8.7, 0.1, 1.2, 0.6], [1.75, 1.7, 0.35, 0.9, 0.08, 0.5], [-1.75, 1.7, 0.35, 0.9, 0.08, 0.5], [1.85, 1.2, 0.25, 0.65, 0.28, 0.7], [-1.85, 1.2, 0.25, 0.65, 0.28, 0.7], [0, 2.4, 2.2, 0.42, 0.5, 1.4]], names: [null, null, null, 'fin', 'wing_L', 'wing_R', 'wing_L', 'wing_R', null],
+  wheels: [[1.02, 0.36, 1.42], [-1.02, 0.36, 1.42], [0.08, 0.19, -8.9], [-0.08, 0.19, -8.9]], radii: [0.36, 0.36, 0.19, 0.19], rest: 0.3, mount: 0.8, stiffness: 40, stiffs: [71, 71, 10.2, 10.2], span: 5, len: 9, belly: 0.9, tall: 3, floatVol: 15, fh: 1.8, disc: [0, 3.72, 0.3, 7.1], arms: { n: 16, range: 8000, cone: 0.9, lock: 1.3, order: [0, 8, 1, 9, 4, 12, 5, 13, 2, 10, 3, 11, 6, 14, 7, 15] } };
+export const SMALL = (k) => k === 'f16' || k === 'apache';
 /* ---------- the cargo 777 is hollow: floor, walls, roof, a tail you can drive under, and a ramp ---------- */
 export const HOLD = { floor: 4.15, roof: 6.9, half: 2.42, back: -17, front: 24, len: 13.75, toe: 4.4, shut: Math.atan2(6.93 - 4.15, 13.55), rw: 2.28, tw: 2.12, thick: 0.13, tail: 13.75, near: 34 };
 export const HOLD2 = { floor: 6.4, roof: 15.3, half: 6.7, back: -56, front: -0.4, len: 23.4, toe: 3.5, shut: 0.363, rw: 6.2, tw: 6.0, thick: 0.25, tail: 23.4, near: 95 };
@@ -113,19 +122,21 @@ export class Flyer {
     const S = (this.spec = FLY[type]); this.kind = kind; this.world = world; this.R = R;
     const body = (this.body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(pos.x, pos.y, pos.z).setCanSleep(false).setGravityScale(0).setLinearDamping(0).setAngularDamping(0.4).setCcdEnabled(true)));
     body.userData = { sim: this };
-    this.cols = {}; if (S.kind === 'cl') buildHold2(this, world, R); else if (S.hold) buildHold(this, world, R); else S.boxes.forEach(([x, y, z, a, b, c], bi) => { const q = world.createCollider((Math.min(a, b, c) > 1 ? R.ColliderDesc.roundCuboid(a - 0.9, b - 0.9, c - 0.9, 0.9) : R.ColliderDesc.cuboid(a, b, c)).setTranslation(x, y, z).setDensity(0).setFriction(0.4).setFrictionCombineRule(R.CoefficientCombineRule.Min).setRestitution(0.08).setCollisionGroups(0x0041ffff), body); const nm = [null, 'wing_L', 'wing_R', 'fin'][bi]; if (nm) this.cols[nm] = [q]; }); this.fix();
-    const m = S.mass / 12, L = S.len * 2, W = S.span * 1.2, H = 7;
+    this.cols = {}; if (S.kind === 'cl') buildHold2(this, world, R); else if (S.hold) buildHold(this, world, R); else S.boxes.forEach(([x, y, z, a, b, c], bi) => { const q = world.createCollider((Math.min(a, b, c) > 1 ? R.ColliderDesc.roundCuboid(a - 0.9, b - 0.9, c - 0.9, 0.9) : R.ColliderDesc.cuboid(a, b, c)).setTranslation(x, y, z).setDensity(0).setFriction(0.4).setFrictionCombineRule(R.CoefficientCombineRule.Min).setRestitution(0.08).setCollisionGroups(0x0041ffff), body); const nm = (S.names || [null, 'wing_L', 'wing_R', 'fin'])[bi]; if (nm) (this.cols[nm] = this.cols[nm] || []).push(q); });
+    if (S.disc) this.cols.rotor = [world.createCollider(R.ColliderDesc.cylinder(0.07, S.disc[3]).setTranslation(S.disc[0], S.disc[1], S.disc[2]).setDensity(0).setFriction(0).setFrictionCombineRule(R.CoefficientCombineRule.Min).setRestitution(0.1).setCollisionGroups(0x0041ffff), body)]; this.fix();
+    const m = S.mass / 12, L = S.len * 2, W = S.span * 1.2, H = S.tall || 7;
     body.setAdditionalMassProperties(S.mass, { x: S.com[0], y: S.com[1], z: S.com[2] }, { x: m * (H * H + L * L), y: m * (W * W + L * L), z: m * (W * W + H * H) }, { x: 0, y: 0, z: 0, w: 1 }, true);
     const vc = (this.vc = world.createVehicleController(body)); vc.indexUpAxis = 1; vc.setIndexForwardAxis = 2;
     S.wheels.forEach(([x, y, z], i) => {
-      vc.addWheel({ x, y: y + S.rest * 0.6, z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, S.rest, S.radii[i]);
-      vc.setWheelSuspensionStiffness(i, S.stiffness); vc.setWheelSuspensionCompression(i, 5); vc.setWheelSuspensionRelaxation(i, 6); vc.setWheelMaxSuspensionTravel(i, S.rest);
+      vc.addWheel({ x, y: y + S.rest * (S.mount || 0.6), z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, S.rest, S.radii[i]);
+      vc.setWheelSuspensionStiffness(i, S.stiffs ? S.stiffs[i] : S.stiffness); vc.setWheelSuspensionCompression(i, 5); vc.setWheelSuspensionRelaxation(i, 6); vc.setWheelMaxSuspensionTravel(i, S.rest);
       vc.setWheelFrictionSlip(i, 1.1); vc.setWheelSideFrictionStiffness(i, 0.8); vc.setWheelMaxSuspensionForce(i, S.mass * G * 3);
     });
     this.wheelHits = (c) => { const b = c.parent(); return !b || b.isFixed(); }; this.cargoKg = 0;
     this.input = { mx: 0, my: 0, roll: 0, up: 0, thr: 0, brake: false, boost: false, back: false, vt: 0 };
     this.throttle = 0; this.n1 = 0; this.engine = false; this.gearDown = true; this.gearPos = 1; this.v = 0; this.steer = 0; this.boost = 0; this.space = false; this.alt = pos.y; this.heat = 0;
-    this.wrecked = false; this.onGround = true; this.launch = null; this.events = []; this.stall = false; this.vy = 0; this.g = 1; this.tied = null; this.t = 0; this.soak = 0; this.pre = null; this.damage = 0; this.hover = !!S.vtol; this.lift = 0; this.bankPos = 0; this.fwd = 0; this.level = null;
+    this.wrecked = false; this.onGround = true; this.launch = null; this.events = []; this.stall = false; this.vy = 0; this.g = 1; this.tied = null; this.t = 0; this.soak = 0; this.pre = null; this.damage = 0; this.hover = !!S.vtol; this.lift = 0; this.bankPos = 0; this.fwd = 0; this.level = null; this.rpm = 0; this.tp = this.tr = this.yv = 0; this.hh = this.spot = null; this.load = 1; this.agl = 0; this.airT = 0;
+    if (S.heli) this.wheelHits = (c) => c.parent()?.handle !== body.handle;      // it may land on anything: a roof, a truck, another aircraft
     this.setYaw(heading);
   }
   // the ramp hangs from the back edge of the floor. a: how far it points up (shut) or down (open). The toe folds out flat at the end
@@ -136,7 +147,7 @@ export class Flyer {
     r.t.setTranslationWrtParent({ x: 0, y: H.floor + e.y + t.y, z: H.back + e.z + t.z }); r.t.setRotationWrtParent(half(r.a + r.toe)); r.t.setEnabled(r.toe < 0.6);
   }
   // what is missing after a crash: 0 is fine, 1 is gone
-  fix() { this.broken = { wingL: 0, wingR: 0, engL: 0, engR: 0, stab: 0, fin: 0, tail: 0, ssme: 0 }; const S = this.spec, vc = this.vc; if (vc) for (let i = 0; i < 4; i++) { vc.setWheelRadius(i, S.radii[i]); vc.setWheelSuspensionRestLength(i, S.rest); vc.setWheelMaxSuspensionTravel(i, S.rest); vc.setWheelSuspensionStiffness(i, S.stiffness); } this.noGear = false; }
+  fix() { this.broken = { wingL: 0, wingR: 0, engL: 0, engR: 0, stab: 0, fin: 0, tail: 0, ssme: 0, rotor: 0, trotor: 0 }; const S = this.spec, vc = this.vc; if (vc) for (let i = 0; i < 4; i++) { vc.setWheelRadius(i, S.radii[i]); vc.setWheelSuspensionRestLength(i, S.rest); vc.setWheelMaxSuspensionTravel(i, S.rest); vc.setWheelSuspensionStiffness(i, S.stiffs ? S.stiffs[i] : S.stiffness); } this.noGear = false; }
   loseGear(i) { const vc = this.vc; vc.setWheelRadius(i, 0.02); vc.setWheelSuspensionRestLength(i, 0.02); vc.setWheelMaxSuspensionTravel(i, 0.02); vc.setWheelSuspensionStiffness(i, 0); }
   toggleRamp() { if (!this.ramp || this.wrecked) return false; this.ramp.open = !this.ramp.open; return true; }
   stepRamp(dt) {
@@ -161,8 +172,8 @@ export class Flyer {
     if (this.launch && this.launch.t > 0) return curve(LAUNCH.mph, this.launch.t);
     return Math.abs(this.v) * 2.237 * (this.space ? 3 + 23 * ss(EDGE, 125000, this.alt) : 1);
   }
-  place(p, h = 0, v = 0) { this.body.setTranslation(p, true); this.setYaw(h); this.body.setLinvel({ x: Math.sin(h) * v, y: 0, z: Math.cos(h) * v }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.v = v; this.steer = 0; this.over = null; this.wrecked = false; this.damage = 0; this.body.setAngularDamping(0.4); this.space = false; this.launch = null; this.trip = null; this.heat = 0; this.pre = null; this.level = null; this.fwd = 0; if (this.spec.vtol) { this.hover = false; this.lift = this.bankPos = 0; } }
-  toggleGear() { if (this.launch || this.trip || (this.onGround && this.gearDown)) return false; this.gearDown = !this.gearDown; return true; }
+  place(p, h = 0, v = 0) { this.body.setTranslation(p, true); this.setYaw(h); this.body.setLinvel({ x: Math.sin(h) * v, y: 0, z: Math.cos(h) * v }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.v = v; this.steer = 0; this.over = null; this.wrecked = false; this.damage = 0; this.body.setAngularDamping(0.4); this.space = false; this.launch = null; this.trip = null; this.heat = 0; this.pre = null; this.level = null; this.fwd = 0; this.tp = this.tr = this.yv = 0; this.hh = this.spot = null; this.airT = 0; if (this.spec.vtol) { this.hover = false; this.lift = this.bankPos = 0; } }
+  toggleGear() { if (this.spec.heli || this.launch || this.trip || (this.onGround && this.gearDown)) return false; this.gearDown = !this.gearDown; return true; }
   // stand it on the launch pad, nose up, with the top of the shuttle facing east
   toPad() {
     this.trip = null; this.boost = 0; this.onGround = true; this.launch = { t: -1e9, srb: false, tank: false, x0: PAD.x, z0: PAD.z }; this.over = null; this.damage = 0; this.gearDown = false; this.gearPos = 0; this.throttle = 0; this.n1 = 0; this.space = false; this.wrecked = false; this.engine = false; this.soak = 0;
@@ -223,6 +234,7 @@ export class Flyer {
     const S = this.spec, I = this.input, b = this.body;
     if (this.launch) return this.stepLaunch(dt);
     if (this.trip) return this.stepTrip(dt);
+    if (S.heli) return this.stepHeli(dt);
     if (this.wrecked) this.level = null; if (this.hover && !this.wrecked) return this.stepHover(dt); if (this.level && !this.onGround && !this.space) return this.stepLevel(dt);
     if (this.wait) { if (Math.abs(I.up) < 0.1) this.wait = false; I.up = 0; if (I.stick) I.my = 0; }      // still pushing forward from the hover? That is not nose down until you let go
     if (S.vtol) {      // VTOL is off, but if it is too slow for the wings the lift engines slide out and carry it, so it cannot just drop
@@ -230,9 +242,9 @@ export class Flyer {
       const down = this.gearPos > 0.9 && Math.abs(this.v) < 8 && this.throttle < 0.1 && this.pos.y - Math.max(PLACE.moon ? -1e4 : WATER, surfaceY(this.pos.x, this.pos.z)) < 3.5; this.help = this.engine && !this.wrecked && !this.onGround && !down && this.v < S.stall * (this.help ? 1.3 : 1.2); this.bankPos = clamp(this.bankPos + (this.help ? dt / 5 : this.lift > 0.05 ? 0 : -dt / 5), 0, 1); this.lift = clamp(this.lift + (this.help && this.bankPos > 0.85 ? dt * 0.35 : this.help ? 0 : -dt * 0.25), 0, 1);
     }
     const moon = PLACE.moon, GR = moon ? 1.62 : G, stall = S.stall * (moon ? 0.42 : 1);
-    if (I.thr && !this.wrecked) { this.throttle = clamp(this.throttle + I.thr * dt * 0.45, 0, 1); if (I.thr > 0) this.engine = true; } if (S.vtol && I.boost && this.engine && !this.wrecked && this.throttle > 0.05) this.throttle = clamp(this.throttle + dt * 0.45, 0, 1);      // the afterburner wants full power
+    if (I.thr && !this.wrecked) { this.throttle = clamp(this.throttle + I.thr * dt * (S.jet ? 0.8 : 0.45), 0, 1); if (I.thr > 0) this.engine = true; } if (S.jet && I.boost && !this.wrecked) this.engine = true; if ((S.vtol || S.jet) && I.boost && this.engine && !this.wrecked && (this.throttle > 0.05 || S.jet)) this.throttle = clamp(this.throttle + dt * (S.jet ? 1.1 : 0.45), 0, 1);      // the afterburner wants full power
     this.gearPos = clamp(this.gearPos + (this.gearDown ? 1 : -1) * dt / 2.6, 0, 1);
-    const want = this.engine && !this.wrecked ? 0.2 + 0.8 * this.throttle : 0; this.n1 += clamp(want - this.n1, -dt * 0.45, dt * 0.4);
+    const want = this.engine && !this.wrecked ? 0.2 + 0.8 * this.throttle : 0; this.n1 += clamp(want - this.n1, -dt * (S.jet ? 0.9 : 0.45), dt * (S.jet ? 0.85 : 0.4));
     this.boost += clamp((I.boost && this.engine && !this.wrecked && this.throttle > 0.05 ? 1 : 0) - this.boost, -dt * 1.6, dt * 1.6);
     const f = this.forward(), u = this.up(), h = this.height(), lv = this.over || b.linvel(), p = this.pos; this.over = null;
     const air = this.space ? 0 : S.kind !== 'shuttle' ? Math.exp(-Math.max(0, h - 9000) / 9000) * (1 - ss(S.ceiling, S.ceiling + 1500, h)) : 1;
@@ -240,7 +252,7 @@ export class Flyer {
     const thr = Math.max(0, (this.n1 - 0.2) / 0.8), burn = 1 + 5.25 * this.boost;
     let V = this.space ? this.v : Math.hypot(lv.x, lv.y, lv.z);
     const top = S.top * (S.kind === 'shuttle' && !this.space ? 1 + 2.2 * ss(5000, 26000, h) : 1);
-    const drag = S.push * (V / top) ** 2 * (1 + 0.9 * this.gearPos + (this.ramp ? this.ramp.pos * 0.5 : 0) + (I.brake && !this.onGround ? 2.2 : 0)) * (this.space ? 0.6 + 0.4 : 1) + (moon && !this.space && !this.onGround && I.brake && V > 25 ? 1.6 : 0);
+    const drag = S.push * (V / top) ** 2 * (1 + 0.9 * this.gearPos + (this.ramp ? this.ramp.pos * 0.5 : 0) + (I.brake && !this.onGround ? 2.2 : 0)) * (this.space ? 0.6 + 0.4 : 1) + (moon && !this.space && !this.onGround && I.brake && V > 25 ? 1.6 : 0) + (S.jet && !this.space && !this.onGround && V > 30 ? 0.9 * this.gearPos + (I.brake ? 4 : 0) : 0);
     const contact = !this.space && this.gearPos > 0.9 ? [0, 1, 2, 3].map((i) => this.vc.wheelIsInContact(i)) : [], wheels = contact.some(Boolean), mains = contact[2] || contact[3];
     const pitch = Math.asin(clamp(f.y, -1, 1));
     if (this.space) {
@@ -254,7 +266,8 @@ export class Flyer {
       if (h > EDGE) return this.enterSpace();
       let lift = clamp((V / stall) ** 2, 0, 1); if (S.kind !== 'shuttle') lift *= Math.max(air, 0.25); lift = Math.max(lift, this.lift || 0);
       if (wheels) lift *= clamp(0.35 + pitch / 0.12 * 0.65, 0, 1);
-      const X = this.broken; lift *= Math.max(0, 1 - (X.wingL + X.wingR) * 0.5); if (this.wrecked) lift = 0; const belly = !wheels && h + S.belly * u.y - Math.max(PLACE.moon ? -1e4 : WATER, surfaceY(p.x, p.z)) < 1.4; if (belly) lift *= clamp(0.25 + pitch / 0.12 * 0.75, 0, 1); this.belly = belly;
+      const X = this.broken; if (S.jet && !wheels) lift *= 1 - 0.36 * this.gearPos * (1 - ss(0.1, 0.4, this.throttle));      // wheels out and power off: it settles towards the runway by itself
+      lift *= Math.max(0, 1 - (X.wingL + X.wingR) * 0.5); if (this.wrecked) lift = 0; const belly = !wheels && h + S.belly * u.y - Math.max(PLACE.moon ? -1e4 : WATER, surfaceY(p.x, p.z)) < 1.4; if (belly) lift *= clamp(0.25 + pitch / 0.12 * 0.75, 0, 1); this.belly = belly;
       // up here a plane would float on for miles after the first touch, so the spoilers come up by themselves and hold it down
       if (moon) { if (wheels && (this.throttle < 0.15 || I.brake)) this.spoil = 4; else this.spoil = this.throttle > 0.3 && !I.brake ? 0 : Math.max(0, (this.spoil || 0) - dt); if (this.spoil > 0) lift *= 0.15; } else this.spoil = 0;
       const vh = V > 1 ? { x: lv.x / V, y: lv.y / V, z: lv.z / V } : f, dot = vh.x * f.x + vh.y * f.y + vh.z * f.z;
@@ -263,7 +276,7 @@ export class Flyer {
       let ax = f.x * T - vh.x * drag, ay = f.y * T - vh.y * drag + gy, az = f.z * T - vh.z * drag; const gp = gy * vh.y;
       ay -= (gy - gp * vh.y) * lift; ax += gp * vh.x * lift; az += gp * vh.z * lift;
       // the wing and tail swing the path round to where the nose points
-      const k = (this.wrecked ? 0.1 : 1.7) * lift * (wheels && !mains ? 0.3 : 1);
+      const k = (this.wrecked ? 0.1 : S.jet ? 3.6 : 1.7) * lift * (wheels && !mains ? 0.3 : 1);
       if (dot > 0.1) { ax += (f.x * dot - vh.x) * V * k; ay += (f.y * dot - vh.y) * V * k * (wheels ? clamp(pitch / 0.08, 0, 1) : 1); az += (f.z * dot - vh.z) * V * k; }
       const float = S.vtol && !wheels && !this.wrecked ? (this.lift || 0) * (1 - clamp((V / stall) ** 2, 0, 1)) : 0; if (float > 0.01) { ay += (clamp(f.y * V, -12, 12) - lv.y) * 1.2 * float; ax -= (lv.x - f.x * dot * V) * 0.6 * float; az -= (lv.z - f.z * dot * V) * 0.6 * float; }      // standing on the lift engines: no sinking, no sliding
       const nv = { x: lv.x + ax * dt, y: lv.y + ay * dt, z: lv.z + az * dt }, ns = Math.hypot(nv.x, nv.y, nv.z), cap = ns > 390 ? 390 / ns : 1;
@@ -279,7 +292,8 @@ export class Flyer {
       const py = clamp(I.my + I.up, -1, 1);
       let pr = py * S.pitch * auth * Math.max(0.05, 1 - 0.55 * X.stab - 0.4 * X.tail) - (X.tail ? 0.3 : 0) * fly; if ((pitch > 1.35 && pr > 0) || (pitch < -1.35 && pr < 0)) pr = 0;
       if (S.vtol && this.lift > 0.5 && this.throttle > 0.4 && pitch < 0.01 && pr < 0) pr = -pitch * 0.6;      // speeding up on the lift engines: a mouse left low on the screen must not dive it into the ground
-      if (!wheels) {
+      if (!wheels && S.jet) this.steerJet(dt, { V, stall, auth, f, u, right, bank, pitch, hl, py, w, fly });
+      else if (!wheels) {
         // a slow plane cannot hang on its nose: ease it down before it stalls
         const most = this.space ? 1.4 : 0.16 + 1.25 * ss(stall * 0.95, stall * 1.9, V); if (pitch > most && !(this.lift > 0.6 && pitch < 0.2)) pr = Math.min(pr, -(pitch - most) * 1.2);
         const rr = (I.roll ? I.roll * S.roll * 1.6 : clamp((I.mx * S.bank - bank) * 1.9, -S.roll, S.roll)) * (1 - 0.6 * Math.max(X.wingL, X.wingR)) - (X.wingL - X.wingR) * 2.4 * fly;      // the side with no wing drops
@@ -297,16 +311,59 @@ export class Flyer {
       const vc = this.vc, st = clamp(I.mx + (I.roll || 0), -1, 1) * 0.9 / (1 + (V / 11) ** 2);
       this.steer += clamp(-st - this.steer, -dt * 0.8, dt * 0.8); vc.setWheelSteering(0, this.steer); vc.setWheelSteering(1, this.steer);
       const stop = I.brake || (!this.engine && V < 3) || (S.vtol && this.throttle < 0.03), back = I.back && V < 4 && !this.wrecked;
-      for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, back ? 0 : (stop ? S.mass * 0.0125 : S.mass * 0.0002) * (i > 1 ? 1 : 0.15)); vc.setWheelEngineForce(i, back && this.v > -3 ? -S.mass * 0.35 : 0); }
+      for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, back ? 0 : (stop ? S.mass * (S.jet ? 0.042 : 0.0125) : S.mass * 0.0002) * (i > 1 ? 1 : 0.15)); vc.setWheelEngineForce(i, back && this.v > -3 ? -S.mass * 0.35 : 0); }
       vc.updateVehicle(dt, undefined, undefined, this.wheelHits);
     }
     const now = !this.space && this.gearPos > 0.9 && [0, 1, 2, 3].some((i) => this.vc.wheelIsInContact(i));
     if (now && !this.onGround) this.events.push({ type: 'touch', vy: lv.y, v: V }); this.onGround = now;
     const q = b.linvel(); this.pre = { x: q.x, y: q.y, z: q.z };
   }
+  /* ---------- a fighter: it rolls right round, loops, and pulls as many g as the speed allows ---------- */
+  steerJet(dt, o) {
+    const { V, stall, auth, f, right, bank, pitch, hl, py, w, fly } = o, S = this.spec, I = this.input, X = this.broken, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const v = Math.max(V, 30), most = Math.min(S.pitch, 12 * G / v, 0.2 + 1.1 * (V / stall) ** 2 * G / v) * Math.max(0.1, 1 - 0.5 * X.stab - 0.3 * X.tail);
+    let q = py * most * (py < 0 ? 0.6 : 1); const flat = ss(0.12, 0.45, hl), slow = 0.16 + 1.25 * ss(stall * 0.95, stall * 1.9, V); if (V < stall * 1.9 && pitch > slow && !this.space) q = Math.min(q, -(pitch - slow) * 1.2); if (this.stall) q -= 0.3 * (1 - (V / stall) ** 2);
+    // the keys roll it round and round. The mouse leans it over to a set angle and it turns that way by itself
+    const off = Math.abs(wrap(clamp(I.mx, -1, 1) * S.bank - bank)), over = Math.abs(py) > 0.25 && off > 1.5 ? 1 : 0; this.loop = clamp((this.loop || 0) + (over ? dt * 8 : -dt * 1.6), 0, 1);      // going over the top of a loop: do not roll upright half way round
+    const rr = (I.roll ? I.roll * S.roll * 1.1 : clamp(wrap(clamp(I.mx, -1, 1) * S.bank - bank) * 3.4, -S.roll, S.roll) * flat * (1 - this.loop)) * (1 - 0.7 * Math.max(X.wingL, X.wingR)) - (X.wingL - X.wingR) * 3.2 * fly;
+    const turn = -Math.sin(bank) * Math.min(1.0, S.turn / v) * flat * (I.roll ? 0.25 : 1) * (1 - this.loop) + X.fin * 0.3 * Math.sin(this.t * 1.9) * fly, e = 1 - Math.exp(-9 * auth * dt);
+    const tx = right.x * q + f.x * rr, ty = right.y * q + f.y * rr + turn, tz = right.z * q + f.z * rr; this.body.setAngvel({ x: w.x + (tx * auth - w.x) * e, y: w.y + (ty * auth - w.y) * e, z: w.z + (tz * auth - w.z) * e }, true);
+    const pull = (q + Math.abs(turn * Math.sin(bank))) * V / G * 0.75 + Math.cos(bank) * Math.cos(pitch); this.load += (pull - this.load) * Math.min(1, dt * 6); this.load = clamp(this.load, -4, 9.4);      // g on the pilot, for the display
+  }
+  /* ---------- a helicopter: the rotor holds it up, leaning it makes it go, and with your hands off it stops and hangs there ---------- */
+  clearance() {      // how far the wheels are above whatever is underneath, roofs included
+    const p = this.pos, w = PLACE.moon ? -1e4 : WATER, g = p.y - Math.max(w, surfaceY(p.x, p.z)), r = this.world.castRay(new this.R.Ray({ x: p.x, y: p.y + 0.8, z: p.z }, { x: 0, y: -1, z: 0 }), 80, true, undefined, undefined, undefined, this.body); return r ? Math.min(g, r.timeOfImpact - 0.8) : g;
+  }
+  stepHeli(dt) {
+    const S = this.spec, I = this.input, b = this.body, X = this.broken, p = this.pos, lv = b.linvel(), w = b.angvel(), GR = PLACE.moon ? 1.62 : G, ok = !this.wrecked && !X.rotor, auto = !!this.level; this.over = null; if (I.thr > 0 && !this.wrecked) this.engine = true;
+    this.rpm = clamp(this.rpm + clamp((this.engine && ok ? 1 : 0) - this.rpm, -dt * (ok ? (this.airT > 0.5 && this.rpm < 0.4 ? 0 : 0.09) : 0.3), dt * 0.22), 0, 1); this.n1 = this.rpm; this.boost += clamp((I.boost && this.rpm > 0.8 ? 0.35 : 0) - this.boost, -dt, dt);
+    const contact = [0, 1, 2, 3].some((i) => this.vc.wheelIsInContact(i)), live = ok && this.rpm > 0.86, thr = auto ? 0 : I.thr, sit = contact && !(thr > 0 && live), agl = (this.agl = this.clearance());
+    // up and down
+    let vT; if (thr > 0) { vT = S.climb * (1 - ss(S.ceiling - 400, S.ceiling, p.y)); this.hh = null; } else if (thr < 0) { vT = -clamp(agl * 0.55, 0.8, S.sink); this.hh = null; } else { if (this.hh === null) this.hh = p.y + clamp(lv.y * 0.95, -8, 11); vT = clamp((this.hh - p.y) * 1.3, -4, 4); } if (sit) this.hh = null;
+    const most = GR * 1.75 * this.rpm * this.rpm * clamp(1 - 0.3 * (X.engL + X.engR), 0, 1); let up = sit ? 0 : ok ? clamp(GR + clamp((vT - lv.y) * 2.4, -6, 5), 0, live ? most : most * 0.45) : 0; { const glide = -clamp(agl * 0.5, 4.6, 8); if (ok && !live && !contact && this.rpm > 0.2 && lv.y < glide) up = Math.max(up, GR + (glide - lv.y) * 1.8); }      // the engine is off but the falling air keeps the rotor turning: it comes down hard, not like a stone
+    this.throttle += (clamp(sit ? 0 : up / (GR * 1.75), 0, 1) - this.throttle) * Math.min(1, dt * 5);
+    // lean: forwards and sideways. No keys: lean back against the drift until it stops, then stay over that spot
+    const h = this.heading(), f = { x: Math.sin(h), z: Math.cos(h) }, l = { x: Math.cos(h), z: -Math.sin(h) }, vf = lv.x * f.x + lv.z * f.z, vl = lv.x * l.x + lv.z * l.z, go = auto || sit ? 0 : -clamp(I.up, -1, 1), side = auto || sit ? 0 : clamp(I.roll, -1, 1), fast = ss(16, 40, vf), sp = Math.hypot(vf, vl), tilt = I.boost ? 0.5 : 0.31;
+    if (go || side || sit || sp > 1.5) this.spot = null; else if (!this.spot) this.spot = { x: p.x + ORIGIN.x + lv.x * 0.6, z: p.z + ORIGIN.z + lv.z * 0.6 };
+    let wf = 0, wl = 0; if (this.spot) { const ex = this.spot.x - ORIGIN.x - p.x, ez = this.spot.z - ORIGIN.z - p.z; wf = clamp((ex * f.x + ez * f.z) * 0.7, -1.5, 1.5); wl = clamp((ex * l.x + ez * l.z) * 0.7, -1.5, 1.5); }
+    const yT = X.trotor ? 3.4 * this.rpm : auto || sit ? 0 : -clamp(I.mx, -1, 1) * S.yaw / (1 + Math.max(0, vf - 15) / 45) - side * fast * 0.42; this.yv += clamp(yT - this.yv, -1.9 * dt, 1.9 * dt);
+    let pT = go ? go * tilt : clamp((wf - vf) * 0.14, -0.36, 0.36), rT = side * 0.3 * (1 - fast) + clamp(-this.yv * vf / G, -0.62, 0.62) * (vf > 6 ? 1 : 0) + (side && fast < 0.5 ? 0 : clamp((vl - wl) * 0.13, -0.3, 0.3)); if (sit || !ok) pT = rT = 0;
+    this.tp += clamp((pT - this.tp) * 3.4, -0.7, 0.7) * dt; this.tr += clamp((rT - this.tr) * 3.6, -0.75, 0.75) * dt;
+    if (sit) {      // on the ground: just stand there
+      const k = Math.exp(-dt * 2); b.setLinvel({ x: lv.x * k, y: lv.y - GR * dt, z: lv.z * k }, true); b.setAngvel({ x: w.x * 0.97, y: w.y * 0.9, z: w.z * 0.97 }, true);
+    } else {
+      const force = ok ? up / GR : 0, af = GR * Math.tan(this.tp) * Math.min(1.2, force) - vf * (0.01 + 6.6e-4 * Math.abs(vf)), al = -GR * Math.tan(this.tr) * Math.min(1.2, force) - vl * (0.03 + 2.6e-3 * Math.abs(vl)); let vy = lv.y + (up - GR) * dt; if (!ok) vy = Math.max(vy, -75);
+      b.setLinvel({ x: lv.x + (f.x * af + l.x * al) * dt, y: vy, z: lv.z + (f.z * af + l.z * al) * dt }, true);
+      if (ok) { b.setAngvel({ x: w.x * 0.8, y: this.yv, z: w.z * 0.8 }, true); this.flatten(dt, 5.5, -this.tp + 0.0035 * Math.sin(this.t * 1.1), this.tr + 0.004 * Math.sin(this.t * 0.83)); }
+    }
+    const vc = this.vc; for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, S.mass * 0.03); vc.setWheelEngineForce(i, 0); } vc.updateVehicle(dt, undefined, undefined, this.wheelHits);
+    const now = [0, 1, 2, 3].some((i) => vc.wheelIsInContact(i)); if (now && !this.onGround && this.airT > 0.8) this.events.push({ type: 'touch', vy: lv.y, v: 20 }); if (!now && this.onGround && vT > 0 && this.airT === 0) this.events.push({ type: 'up' }); this.airT = now ? 0 : this.airT + dt; this.onGround = now;
+    if (sit && thr < 0 && this.engine) { this.offT = (this.offT || 0) + dt; if (this.offT > 1.4) { this.offT = 0; this.engine = false; this.events.push({ type: 'off' }); } } else this.offT = 0;
+    this.v = Math.abs(vf) > Math.abs(vl) ? vf : Math.abs(vl); this.vy = lv.y; this.g = 1; this.stall = false; this.belly = !now && agl < 1.2 && Math.hypot(lv.x, lv.y, lv.z) < 3 && !(ok && live && this.airT < 2 && thr > 0); this.gearPos = 1; this.gearDown = true; this.pre = { ...b.linvel() };
+  }
   /* ---------- level: hold still (or keep flying straight) so you can leave the cockpit ---------- */
   setLevel(on) {
-    if (!on) { this.level = null; return true; } if (this.wrecked || this.space || this.launch || this.trip || (this.broken.wingL + this.broken.wingR) > 0.9) return false; const S0 = this.spec;
+    if (!on) { this.level = null; return true; } if (this.spec.heli) { if (this.wrecked || this.onGround || this.broken.rotor || this.broken.trotor) return false; this.level = { h: this.pos.y, v: 0, t: 0 }; this.hh = null; return true; } if (this.wrecked || this.space || this.launch || this.trip || (this.broken.wingL + this.broken.wingR) > 0.9) return false; const S0 = this.spec;
     const p = this.pos, g = Math.max(PLACE.moon ? -1e4 : WATER, surfaceY(p.x, p.z)); this.level = { h: Math.max(p.y + clamp(this.vy * 1.6, -60, 60), g + (this.onGround ? 0 : this.hover ? 6 : 160)), ground: this.onGround, t: 0, v: this.hover && Math.abs(this.v) < 3 ? 0 : Math.max(this.v, this.hover ? -14 : S0.stall * (S0.vtol ? 0.4 : 1.1)) }; this.engine = this.engine || !this.onGround; return true;
   }
   get steady() { const u = this.up(); return this.onGround ? Math.abs(this.v) < 0.5 : !!this.level && u.y > 0.985 && Math.abs(this.vy) < 1.2; }
@@ -363,7 +420,7 @@ export class Flyer {
 /* ---------- floating and sinking ---------- */
 // points: where it is held up. vol: cubic metres of water it can push aside. h: how tall each point's share is
 export function floatSpec(kind, S) {
-  if (FLY[kind]) { const a = S.span * 0.55, l = S.len * 0.72; return { mass: S.mass, vol: S.floatVol, h: 5, leak: 0, pts: [[0, S.belly, l], [0, S.belly + 0.6, -l], [a, S.belly + 0.9, -4], [-a, S.belly + 0.9, -4], [0, S.belly, 0]], drag: 0.9 }; }
+  if (FLY[kind]) { const a = S.span * 0.55, l = S.len * 0.72; return { mass: S.mass, vol: S.floatVol, h: S.fh || 5, leak: 0, pts: [[0, S.belly, l], [0, S.belly + 0.6, -l], [a, S.belly + 0.9, -4], [-a, S.belly + 0.9, -4], [0, S.belly, 0]], drag: 0.9 }; }
   if (PROPS[kind]) {
     const P = PROPS[kind], s = P.size, vol = P.fill || P.shape === 'wedge' ? s[0] * s[1] * s[2] * (P.fill || 0.5) : P.shape === 'box' ? s[0] * s[1] * s[2] : P.shape === 'ball' ? 4.19 * P.r ** 3 : P.shape === 'cone' ? 1.05 * P.r ** 2 * P.h : 3.14 * P.r ** 2 * P.h;
     if (P.shape === 'ball') return { mass: P.mass, vol, h: 2 * P.r, pts: [[0, -P.r, 0]], drag: 1.2 };
